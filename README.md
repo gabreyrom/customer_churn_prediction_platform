@@ -13,8 +13,8 @@ customers.
 > summary and chart on the Alert timing page, and a full local demo rehearsal
 > ([`artifacts/final/rehearsal.md`](artifacts/final/rehearsal.md)).
 >
-> - **On the website:** rule-based customer status and watchlist, descriptive
->   [RFM lifecycle segments](#rfm-lifecycle-segments), an [upload workflow](#using-your-own-data) for
+> - **On the website:** rule-based customer status and watchlist, [eight questions you can ask the dashboard](#ask-the-dashboard),
+>   descriptive [RFM lifecycle segments](#rfm-lifecycle-segments), an [upload workflow](#using-your-own-data) for
 >   descriptive analysis of your own transactions, and two clearly labeled analysis pages:
 >   [Alert timing](#alert-timing) (a summary and chart, then the offline report as generated) and
 >   [Model sensitivity](#model-sensitivity) (interactive, hypothetical input values only).
@@ -192,32 +192,6 @@ dataset, not today.
 What the page shows:
 
 - **Status counts:** engaged, approaching dormancy, dormant.
-- **Ask the Dashboard** (expander below the counts): answers about the current view, for the dataset, as-of date
-  and threshold in use, which are shown under each answer. Changing any of them clears the answer.
-  - **Two shortcut buttons**, always available (also without a Gemini key and on uploaded data): *How many customers
-    are dormant?* and *Which RFM segment is largest?*
-  - **Typed questions** (Online Retail II demo only): Gemini (`gemini-3.5-flash-lite`, free tier) only *classifies* the
-    question into one of eight intents, through a reply constrained to an enum and checked again in the app. The app
-    computes the answer locally with the same functions as the dashboard. Only the typed question and the routing
-    instructions are sent: no data rows, customer IDs, settings, results or earlier questions.
-
-    | Intent | Example question | Answer |
-    |---|---|---|
-    | `dormant_count` | How many customers are dormant? | Dormant tile |
-    | `approaching_count` | How many customers are approaching dormancy? | Approaching dormancy tile |
-    | `engaged_count` | How many customers are engaged? | Engaged tile |
-    | `largest_rfm_segment` | Which RFM segment is largest? | Largest segment(s), count and share of segmented active customers, from the Customer segments calculation; the same "not available" reason as that page |
-    | `total_customers` | How many customers are in this snapshot? | Customers with a purchase so far |
-    | `dormant_percentage` | What percentage of customers are dormant? | Dormant ÷ customers with a purchase so far (not available if zero) |
-    | `dormancy_threshold` | How many days without a purchase count as dormant? | The selected threshold |
-    | `snapshot_date` | What date is this snapshot based on? | The as-of date in use |
-
-    Unrelated, ambiguous and multi-part questions are labelled `unsupported` and get a short message with example
-    questions. Timeouts, quota limits, service errors and unusable replies get a separate message; the buttons keep
-    working. Uploaded data never trigger a Gemini call.
-  - **Key:** `GEMINI_API_KEY` from the environment or Streamlit Secrets (`.streamlit/secrets.toml` locally, the app's
-    Secrets on Community Cloud; both are git-ignored or outside the repo). Without a key the text box is hidden.
-  - Code: `dashboard.py` (intent ID → handler, no Streamlit) and `gemini_router.py` (stdlib HTTP call, no SDK).
 - **Recency distribution** with the threshold marked.
 - **Rule-based watchlist:** the top N *active* customers approaching dormancy.
   - Ranked by recency, with customers closest to the threshold first.
@@ -230,6 +204,28 @@ What the page shows:
   already passed, it is marked on the chart and described as reached.
 - **Future dormancy risk:** a note that no customer is scored, pointing to the Alert timing and Model
   sensitivity pages.
+
+#### Ask the Dashboard
+
+Open **Ask the Dashboard** below the counts on **Customer Status**. For the Online Retail II demo,
+type any of the eight questions below or ask it in your own words. Answers use the selected dataset,
+as-of date, and dormancy threshold. Changing those settings clears the previous answer.
+
+| Question you can ask | What the dashboard returns |
+|---|---|
+| How many customers are dormant? | The dormant customer count. |
+| How many customers are approaching dormancy? | The approaching dormancy count. |
+| How many customers are engaged? | The engaged customer count. |
+| Which RFM segment is largest? | The largest segment or tied segments, with the count and share of segmented active customers. If segments are unavailable, the answer gives the same reason as Customer Segments. |
+| How many customers are in this snapshot? | The number of customers with an observed purchase by the as-of date. |
+| What percentage of customers are dormant? | The dormant count divided by the snapshot total. The percentage is unavailable if the total is zero. |
+| How many days without a purchase count as dormant? | The selected dormancy threshold, in days. |
+| What date is this snapshot based on? | The selected as-of date. |
+
+- **Two shortcut buttons** answer the dormant count and largest RFM segment questions. They also work with uploaded data and when Gemini is unavailable.
+- **How typed questions work.** Gemini (`gemini-3.5-flash-lite`, free tier) classifies the question into an allowed intent that the app validates. The app calculates the answer from the dashboard's own functions. Gemini receives the typed question and routing instructions. Dataset rows, customer IDs from the dataset, settings, results, and earlier questions stay in the app. Uploaded data never triggers a Gemini call.
+- **Unsupported questions and service errors.** Unrelated, ambiguous, or multi-part questions show examples of supported questions. If the service is unavailable, the app shows a separate message and the shortcuts remain usable.
+- **Setup and code.** Typed questions appear when `GEMINI_API_KEY` is set via an environment variable or Streamlit Secrets. Use the Git-ignored `.streamlit/secrets.toml` locally or the app's Secrets settings on Community Cloud. `dashboard.py` handles answers and `gemini_router.py` makes the API call.
 
 ![Main page](artifacts/submission5/main_page.png)
 
