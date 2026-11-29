@@ -3,7 +3,7 @@ Run: python test_alerts.py (or pytest). Needs pandas and numpy only."""
 import numpy as np
 import pandas as pd
 
-from alert_timing import band, events, inclusion, match
+from alert_timing import band, events, inclusion, match, read_capture
 from build_snapshots import build
 
 T0 = pd.Timestamp("2010-01-07")                      # a Thursday
@@ -70,6 +70,20 @@ def test_inclusion_ties():
     assert np.allclose(inclusion(week, ["score"], 2), [1, 1 / 3, 1 / 3, 1 / 3, 0])       # one place shared by three
     assert np.allclose(inclusion(week, ["score", "spend"], 3), [1, 1, 0.5, 0.5, 0])      # spend breaks the first tie
     assert inclusion(week, ["score"], 10).eq(1).all() and np.isclose(inclusion(week, ["score"], 2).sum(), 2)
+
+
+def test_capture_chart_matches_report():
+    """The page's chart reads Capture @200 back from the published report; the page summary's claims must hold."""
+    from pathlib import Path
+    cap = read_capture(Path("processed/alert_timing.md").read_text(), 200)
+    assert len(cap) == 9 and set(cap["lead"]) == {60, 30, 7}
+    assert cap.groupby("lead")["events"].nunique().eq(1).all()             # one denominator per lead
+    c = cap.set_index(["lead", "ranker"])["capture"]
+    rule, rfm, rnd = "website rule (recency, then spend)", "rfm model", "random"
+    assert c[7, rule] > 3 * c[7, rnd]                                       # "far more" close to the threshold
+    assert c[60, rule] < c[60, rnd] and c[60, rfm] < c[60, rnd]             # both below random at the longest lead
+    md = "| Lead | Events | Ranker | Capture @50 | Capture @200 |\n|---|---:|---|---:|---:|\n| 7 days | 1,234 | x | 1.0% | 50.5% |\n\nend"
+    assert read_capture(md).to_dict("records") == [{"lead": 7, "events": 1234, "ranker": "x", "capture": 0.505}]
 
 
 if __name__ == "__main__":

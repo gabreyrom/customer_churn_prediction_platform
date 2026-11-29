@@ -1,0 +1,84 @@
+{
+  "frozen_at": "2026-11-28T07:28:28+00:00",
+  "invoices_sha256": "32ade41b50b725e4cad926815894566e41dacb966baf05f4509e64ee153bd28f",
+  "protocol": {
+    "threshold_days": 90,
+    "horizon_days": 60,
+    "window_days": 180,
+    "usable_from": "1997-06-29",
+    "train": "s + 60 <= 1997-12-31",
+    "test": "s > 1997-12-31 and s + 60 <= 1998-06-30",
+    "eligible": "recency >= 30 days and < 90",
+    "capacities": [
+      50,
+      100,
+      200
+    ],
+    "bootstrap": "customer, 1000 resamples, seed 0",
+    "decision": "fw180-days improves on recency-elig if its eligible test Brier difference has a 95% interval below 0 and its top-100 capture is not more than 1 percentage point below the website rule's"
+  },
+  "train": {
+    "dates": 18,
+    "first": "1997-07-01",
+    "last": "1997-10-28",
+    "rows": 47223,
+    "customers": 7119,
+    "positives": 38373,
+    "rate": 0.8125913220252843,
+    "events": 6422
+  },
+  "params": {
+    "elig-constant": {
+      "rate": 0.8125913220252843
+    },
+    "fw180-days": {
+      "cols": [
+        "days_since_last",
+        "days_180",
+        "spend_180",
+        "tenure_180"
+      ],
+      "coef": [
+        1.735441601199398,
+        0.7737359444861667,
+        -0.3372839941128374,
+        -0.17286475255978312,
+        -0.10198157209370913
+      ],
+      "scale": {
+        "days_since_last": [
+          58.18277110729941,
+          17.483014199315733
+        ],
+        "days_180": [
+          1.2007753382270199,
+          0.4151439808999589
+        ],
+        "spend_180": [
+          4.203587489808463,
+          0.9094505047702881
+        ],
+        "tenure_180": [
+          5.1234746726294995,
+          0.13095464864308523
+        ]
+      }
+    },
+    "recency-elig": {
+      "cols": [
+        "days_since_last"
+      ],
+      "coef": [
+        1.6709754725761774,
+        0.8274279231253274
+      ],
+      "scale": {
+        "days_since_last": [
+          58.18277110729941,
+          17.483014199315733
+        ]
+      }
+    }
+  },
+  "sha256": "2ec8802a3606990907640fa360d5d29d946f20176bf9b45c7f187bfed93b2365"
+}

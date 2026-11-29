@@ -28,13 +28,14 @@ st.warning(
 c1, c2 = st.columns(2)
 as_of, threshold = controls(c1, c2, DATA_START, DATA_END)
 
-if pd.Timestamp(DATA_END) < REF_END:
+cuts, reason = sg.availability(all_tx, as_of, threshold)
+if reason == "history_too_short":
     st.error(
         f"**No segments for this dataset.** Frequency and spend use the last {sg.WINDOW} days, and the cutoffs come from "
         f"the first weeks after a full {sg.WINDOW}-day window exists. That needs purchases through {REF_END:%d %b %Y}; "
         f"this dataset ends on {DATA_END:%d %b %Y}. Customer status still works.", icon="🚫")
     st.stop()
-if pd.Timestamp(as_of) < REF_END:
+if reason == "date_too_early":
     st.error(
         f"**No segments for {as_of:%d %b %Y}.** The cutoffs are learned from purchases up to {REF_END:%d %b %Y} "
         f"(reference period {REF_START:%d %b} – {REF_END:%d %b %Y}). Segmenting an earlier date would compare customers "
@@ -44,8 +45,7 @@ if pd.Timestamp(as_of) < REF_END:
         icon="🚫",
     )
     st.stop()
-cuts = sg.cutoffs(all_tx, as_of, threshold, REFS)
-if cuts is None:
+if reason == "reference_too_small":
     st.error(f"Segments are not available: fewer than {sg.MIN_REFERENCE} reference customer rows to set cutoffs "
              f"(active customers first observed at least {sg.REFERENCE_MIN_TENURE} days earlier, on {REF_DATES}).")
     st.stop()

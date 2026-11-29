@@ -8,13 +8,15 @@ who is **engaged**, who is **approaching dormancy**, and who is already **dorman
 to help a retention team decide whom to contact when it can reach only a limited number of
 customers.
 
-> **Current stage: fixed-window modeling iteration, after the November 26 milestone (alert timing, model
-> sensitivity, compatible datasets).** The new model comparison is offline only; the website is unchanged by it.
+> **Current stage: final submission (December 3).** Since the November 26 milestone: a fixed-window model
+> comparison, an external test of that modeling approach on CDNOW (refitted there, offline only), a plain-language
+> summary and chart on the Alert timing page, and a full local demo rehearsal
+> ([`artifacts/final/rehearsal.md`](artifacts/final/rehearsal.md)).
 >
 > - **On the website:** rule-based customer status and watchlist, descriptive
 >   [RFM lifecycle segments](#rfm-lifecycle-segments), an [upload workflow](#using-your-own-data) for
 >   descriptive analysis of your own transactions, and two clearly labeled analysis pages:
->   [Alert timing](#alert-timing) (an offline report, shown as generated) and
+>   [Alert timing](#alert-timing) (a summary and chart, then the offline report as generated) and
 >   [Model sensitivity](#model-sensitivity) (interactive, hypothetical input values only).
 > - **Not on the website:** predicted risk for any customer. The dormancy-risk models are exploratory and
 >   **not validated** (see [Offline modeling](#offline-modeling)), and they are never applied to uploaded data.
@@ -190,6 +192,32 @@ dataset, not today.
 What the page shows:
 
 - **Status counts:** engaged, approaching dormancy, dormant.
+- **Ask the Dashboard** (expander below the counts): answers about the current view, for the dataset, as-of date
+  and threshold in use, which are shown under each answer. Changing any of them clears the answer.
+  - **Two shortcut buttons**, always available (also without a Gemini key and on uploaded data): *How many customers
+    are dormant?* and *Which RFM segment is largest?*
+  - **Typed questions** (Online Retail II demo only): Gemini (`gemini-3.5-flash-lite`, free tier) only *classifies* the
+    question into one of eight intents, through a reply constrained to an enum and checked again in the app. The app
+    computes the answer locally with the same functions as the dashboard. Only the typed question and the routing
+    instructions are sent: no data rows, customer IDs, settings, results or earlier questions.
+
+    | Intent | Example question | Answer |
+    |---|---|---|
+    | `dormant_count` | How many customers are dormant? | Dormant tile |
+    | `approaching_count` | How many customers are approaching dormancy? | Approaching dormancy tile |
+    | `engaged_count` | How many customers are engaged? | Engaged tile |
+    | `largest_rfm_segment` | Which RFM segment is largest? | Largest segment(s), count and share of segmented active customers, from the Customer segments calculation; the same "not available" reason as that page |
+    | `total_customers` | How many customers are in this snapshot? | Customers with a purchase so far |
+    | `dormant_percentage` | What percentage of customers are dormant? | Dormant ÷ customers with a purchase so far (not available if zero) |
+    | `dormancy_threshold` | How many days without a purchase count as dormant? | The selected threshold |
+    | `snapshot_date` | What date is this snapshot based on? | The as-of date in use |
+
+    Unrelated, ambiguous and multi-part questions are labelled `unsupported` and get a short message with example
+    questions. Timeouts, quota limits, service errors and unusable replies get a separate message; the buttons keep
+    working. Uploaded data never trigger a Gemini call.
+  - **Key:** `GEMINI_API_KEY` from the environment or Streamlit Secrets (`.streamlit/secrets.toml` locally, the app's
+    Secrets on Community Cloud; both are git-ignored or outside the repo). Without a key the text box is hidden.
+  - Code: `dashboard.py` (intent ID → handler, no Streamlit) and `gemini_router.py` (stdlib HTTP call, no SDK).
 - **Recency distribution** with the threshold marked.
 - **Rule-based watchlist:** the top N *active* customers approaching dormancy.
   - Ranked by recency, with customers closest to the threshold first.
@@ -232,9 +260,12 @@ Descriptive RFM lifecycle segments for customers who are **active** on the chose
 
 ### 4. Alert timing
 
-Shows [`processed/alert_timing.md`](processed/alert_timing.md) exactly as generated offline, under a notice
-that it is a retrospective analysis of Online Retail II and says nothing about the effect of an alert. It
-does not use the shared date or threshold. See [Alert timing](#alert-timing).
+Opens with a short plain-language summary and a grouped bar chart of Capture @200 at requested leads of 60, 30
+and 7 days (website rule, experimental RFM model, random selection), read from the generated report so the two
+always agree. A notice follows that it is a retrospective analysis of Online Retail II and does not estimate the
+effect of outreach. The full report, [`processed/alert_timing.md`](processed/alert_timing.md), is in the
+**Methods and detailed results** expander, exactly as generated. The page does not use the shared date or
+threshold. See [Alert timing](#alert-timing).
 
 ### 5. Model sensitivity
 
@@ -445,7 +476,8 @@ segments are available.
 ## Alert timing
 
 Report: [`processed/alert_timing.md`](processed/alert_timing.md), from `python alert_timing.py`. Offline,
-exploratory, Online Retail II only, 90-day threshold.
+exploratory, Online Retail II only, 90-day threshold. The website's Alert timing page opens with a short summary
+and a Capture @200 chart read from this report by `alert_timing.read_capture`, followed by the report itself.
 
 - **Question:** what was knowable 60, 30 and 7 days before a dormancy event that was **later observed**?
 - **Matching:** scoring is weekly, so the alert date is the latest scoring date at least L days before the
@@ -520,14 +552,16 @@ python segments.py           # segment counts and later dormancy -> processed/se
 python alert_timing.py       # Nov 26 alert timing -> processed/alert_timing.md
 python sensitivity.py        # Nov 26 sensitivity -> processed/sensitivity_model.json, processed/model_sensitivity.md
 python fixed_window.py       # fixed-window features and model comparison -> processed/fixed_window_evaluation.md
+python cdnow_audit.py        # CDNOW external-dataset audit (downloads to data/cdnow/) -> processed/cdnow_audit.md
+python cdnow_refit.py freeze && python cdnow_refit.py evaluate   # CDNOW refit -> processed/cdnow_refit.md
 python test_snapshots.py && python test_baselines.py && python test_evaluation.py && python test_segments.py \
   && python test_alerts.py && python test_sensitivity.py && python test_upload.py \
-  && python test_fixed_window.py   # checks
+  && python test_fixed_window.py && python test_cdnow.py && python test_dashboard.py   # checks
 ```
 
 The modeling scripts need pandas and numpy; `evaluate_models.py` also needs matplotlib
 (`pip install matplotlib`), and so do `alert_timing.py` and `sensitivity.py`, which reuse its model fitting.
-`test_segments.py`, `test_sensitivity.py` and `test_upload.py` also run the pages and need streamlit. These are not in `requirements.txt`, which lists only what the website needs.
+`test_segments.py`, `test_sensitivity.py`, `test_upload.py` and `test_dashboard.py` also run the pages and need streamlit. These are not in `requirements.txt`, which lists only what the website needs.
 `evaluate_models.py` takes about 15 seconds. It also re-checks the snapshot pipeline on real data (an
 independent recomputation of 1,000 rows, and a truncation test for future data).
 
@@ -606,8 +640,43 @@ and the old models are refitted by the old code as comparators. Nothing here is 
     180-day advantage comes from the short training history, not from the window itself.
 - **Recommendation:** the 180-day model at the 60-day horizon is ready for *additional evaluation*, not for
   use. The report's Section 9 gives the confirmation plan (freeze, score forward, wait for outcomes, evaluate
-  once, at least a year) and what an external dataset would have to offer; none was checked. Section 10
-  separates this course demonstration from evidence sufficient for production.
+  once, at least a year) and what an external dataset would have to offer. Section 10 separates this course
+  demonstration from evidence sufficient for production. CDNOW was then audited and used for a refit test
+  ([below](#external-test-on-cdnow)).
+
+### External test on CDNOW
+
+Reports: [`processed/cdnow_audit.md`](processed/cdnow_audit.md) (data audit and feasibility),
+[`processed/cdnow_refit.md`](processed/cdnow_refit.md) (refit and test), and the frozen protocol and coefficients
+[`processed/cdnow_refit_frozen.json`](processed/cdnow_refit_frozen.json). Offline only; nothing on the website
+uses CDNOW.
+
+```bash
+python cdnow_audit.py            # downloads CDNOW_master.zip to data/cdnow/ (SHA-256 checked), audit report
+python cdnow_refit.py freeze     # fit on training rows only, write the frozen file
+python cdnow_refit.py evaluate   # verify the frozen file, score test once, write the report
+python test_cdnow.py             # split boundaries; test labels never reach the fit
+```
+
+- **Data:** CDNOW (Fader & Hardie), the full cohort of 23,570 customers who first bought from a US online CD
+  retailer in Q1 1997, with purchases to 30 Jun 1998. It has no order IDs, so same-day records become one
+  purchase day. That keeps purchase days and spend exactly, so the purchase-days model `fw180-days` can be
+  rebuilt there. The audit checks this.
+- **What was tested:** the `fw180-days` *approach* (recency, purchase days, spend and capped tenure in a
+  180-day window; logistic regression on eligible customers) **refitted on CDNOW**. 90-day threshold, 60-day
+  horizon. Training covers Jul–Oct 1997 (outcomes known by 31 Dec 1997), test Jan–Apr 1998. Protocol and
+  coefficients were frozen before test was scored. The Online Retail II coefficients are **not** applied:
+  pounds vs dollars and wholesale vs consumer baskets make that comparison uninformative (audit Section 5).
+- **Result (test, 36,999 eligible customer-dates, 5,182 dormancy events):** `fw180-days` beats recency alone on
+  Brier score (0.1436 vs 0.1517, difference −0.0081, 95% interval −0.0096 to −0.0066) and AUC (0.741 vs 0.698).
+  Its calibration slope is 1.00, and on average it predicts 0.820 against 0.794 observed. It passes the frozen
+  rule. Weekly top-100 lists capture the same share as the website rule (5.7%). The gain is in probability
+  quality, not in whom a short list contacts, as on Online Retail II.
+- **Limits:** one cohort that ages over the period, so capped tenure is almost constant in test. One season in
+  training and another in test. 37% of dormancy events by Dec 1997 were followed by another purchase, so the
+  90-day threshold marks a gap, not a lost customer, and was not tuned for CD buyers. This is a transfer test
+  of the modeling approach at a second retailer, not confirmation of the Online Retail II model, and it does
+  not measure the effect of outreach.
 
 ---
 
@@ -628,11 +697,13 @@ and the old models are refitted by the old code as comparators. Nothing here is 
 | Shared observation date and threshold across pages; conditional dormancy date on the timeline | ✅ Works |
 | Later dormancy by segment | ✅ Done, offline (`processed/segment_evaluation.md`) |
 | Fixed-window features and pre-specified model comparison | ✅ Done, offline (`fixed_window.py`). Exploratory: no fresh holdout |
-| Prospective (frozen-model) or external confirmation | ⏳ Not possible within this dataset; plan in `processed/fixed_window_evaluation.md` |
+| Prospective (frozen-model) confirmation | ⏳ Not possible within this dataset; plan in `processed/fixed_window_evaluation.md` |
+| External test of the modeling approach (CDNOW, refitted) | ✅ Done, offline (`cdnow_audit.py`, `cdnow_refit.py`). `fw180-days` beats recency alone on Brier score and AUC; no gain for contact lists. One cohort, one season per period. Tests the approach, not the Online Retail II coefficients |
 | Alert-timing analysis (60 / 30 / 7 days before observed dormancy) | ✅ Done, offline (`alert_timing.py`); report shown on the website. Retrospective, exploratory |
 | Model sensitivity | ✅ On the website for hypothetical inputs (`sensitivity_page.py`), plus an offline report. Model not validated |
 | Model-based alerts and per-customer predictions on the website | ⛔ Blocked: needs a frozen model confirmed on later or external data. The site still shows the rule-based watchlist |
 | Predictions for uploaded data | ⛔ Not available: needs model training or transfer validation on that data |
+| Final demo rehearsal (all pages, template download → upload → activate → switch back) | ✅ Done locally on 28 Nov; no blockers ([`artifacts/final/rehearsal.md`](artifacts/final/rehearsal.md)) |
 | Chatbot | ⏳ Scheduled for December 3 |
 | Deployment to Streamlit Community Cloud | ✅ Live at https://gabriel-reynoso-customer-churn.streamlit.app (rule-based watchlist only) |
 | Continuous monitoring integration | ❌ Out of scope for the course |
@@ -652,13 +723,17 @@ predicted risk for any customer and no outreach-effect values.
 ├── results_page.py         # Customer status dashboard (status, watchlist, timeline)
 ├── segments_page.py        # Customer segments page (RFM lifecycle segments)
 ├── data_page.py            # Data page: dataset in use, CSV upload, column mapping, checks
-├── alerts_page.py          # Alert timing page: shows processed/alert_timing.md
+├── alerts_page.py          # Alert timing page: summary, Capture @200 chart, processed/alert_timing.md
 ├── sensitivity_page.py     # Model sensitivity page (hypothetical inputs only)
 ├── upload.py               # Uploaded table -> canonical invoice table, validation, template and sample files
 ├── sensitivity.py          # Model equation from the stored coefficients; run it to rebuild them and the report
 ├── alert_timing.py         # Offline: lead-time matching, event-aligned and band tables
 ├── fixed_window.py         # Offline: fixed-window features, pre-specified model comparison, confirmation plan
+├── cdnow_audit.py          # Offline: CDNOW data audit and external-evaluation feasibility (no model fitted)
+├── cdnow_refit.py          # Offline: CDNOW refit of fw180-days; `freeze`, then `evaluate` once
 ├── segments.py             # RFM table, reference cutoffs, segment mapping, flag; run it for the offline summary
+├── dashboard.py            # Status table and Ask the Dashboard handlers (intent ID -> answer), no Streamlit
+├── gemini_router.py        # Typed question -> one intent via Gemini (enum reply, validated); question only
 ├── shared.py               # Dataset in use, shared date/threshold controls and purchase timeline
 ├── prepare_data.py         # Rebuilds processed/ from the raw UCI workbook
 ├── build_snapshots.py      # Offline: weekly snapshots and 30/60/90-day dormancy labels
@@ -672,16 +747,20 @@ predicted risk for any customer and no outreach-effect values.
 ├── test_alerts.py          # Checks for lead matching, information boundaries, incomplete follow-up, top-N ties
 ├── test_sensitivity.py     # Checks for the stored model, eligibility boundary, impossible profiles, page labels
 ├── test_fixed_window.py    # Checks for window edges, cut-off dates, histories, censoring, fit/evaluation separation
+├── test_dashboard.py       # Checks for the Ask the Dashboard answers, parity with the page, Gemini router
+│                           #   (mocked: labels, unsupported, timeouts, quota, bad replies), no-key and uploaded data
+├── test_cdnow.py           # Checks for the CDNOW split boundaries, fit/test separation, frozen-file round trip
 ├── test_upload.py          # Checks for aggregation, row rules, duplicates, blocking errors, own cutoffs,
 │                           #   the minimum template, pages
 ├── processed/              # invoices.csv.gz (used by the site), cancellations.csv.gz, data_quality.md,
 │                           #   snapshot_audit.md, baseline_results.md, model_evaluation.md,
 │                           #   reliability_eligible.png, segment_evaluation.md, alert_timing.md,
 │                           #   model_sensitivity.md, sensitivity_model.json (read by the site),
-│                           #   fixed_window_evaluation.md
+│                           #   fixed_window_evaluation.md, cdnow_audit.md, cdnow_refit.md, cdnow_refit_frozen.json
 ├── requirements.txt        # streamlit, pandas, altair, numpy
 ├── .streamlit/config.toml  # Theme and upload size limit
-├── artifacts/submission5/  # Current screenshots of both pages
+├── artifacts/final/        # Final screenshots of every page and the upload flow, rehearsal record
+├── artifacts/submission5/  # Screenshots from the previous submission
 ├── artifacts/submission4/  # Screenshots of the earlier mockup
 ├── .gitignore              # Ignores data/ (raw workbook, snapshots, models), virtual environments, caches, and secrets
 └── README.md

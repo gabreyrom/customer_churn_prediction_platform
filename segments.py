@@ -88,6 +88,19 @@ def cutoffs(inv, as_of, threshold, reference_dates=REFERENCE_DATES):
     return {**ref[["recency", "frequency", "monetary"]].median().to_dict(), "n": len(ref)}
 
 
+def availability(inv, as_of, threshold):
+    """(cuts, None) when segments exist on `as_of`, else (None, reason). The one gate shared by the Customer segments
+    page and the Ask the Dashboard answer. Reasons: 'history_too_short' (the data end before the last reference date),
+    'date_too_early' (`as_of` is before it), 'reference_too_small' (fewer than MIN_REFERENCE reference rows)."""
+    refs = reference_dates(inv["date"].min().date())
+    if inv["date"].max().normalize() < refs.max():
+        return None, "history_too_short"
+    if pd.Timestamp(as_of) < refs.max():
+        return None, "date_too_early"
+    cuts = cutoffs(inv, as_of, threshold, refs)
+    return (cuts, None) if cuts is not None else (None, "reference_too_small")
+
+
 def assign(table, cuts, threshold):
     """Active customers (recency < threshold) with their R/F/M code and exactly one of the eight segments.
     The `new` (recently acquired) flag is carried along unchanged; it never alters the segment."""

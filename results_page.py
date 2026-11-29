@@ -1,19 +1,33 @@
+import os
+
 import altair as alt
 import pandas as pd
 import streamlit as st
 
+import dashboard
+import gemini_router
+from dashboard import WARNING_WINDOW
 from shared import controls, dataset, show_timeline
 
-WARNING_WINDOW = 30  # days before the threshold that count as "approaching"
 COLORS = {"Engaged": "#4a7fb0", "Approaching dormancy": "#d9a441", "Dormant": "#9a9a9a"}
+EXAMPLES = ["How many customers are dormant?", "What percentage of customers are dormant?",
+            "Which RFM segment is largest?", "What date is this snapshot based on?"]
+UNSUPPORTED = ("That question isn't one I can answer. I answer one question at a time about this view: how many "
+               "customers are dormant, approaching dormancy or engaged, the total, the dormant percentage, the largest "
+               "RFM segment, the dormancy threshold and the snapshot date. For example: "
+               + "; ".join(f"*{q}*" for q in EXAMPLES) + ".")
+SERVICE_DOWN = ("Typed questions are unavailable right now: the question service did not respond, reached its usage "
+                "limit or gave a reply the app could not use. The buttons above still work.")
 
 
-def classify(recency, threshold):
-    if recency >= threshold:
-        return "Dormant"
-    if recency >= threshold - WARNING_WINDOW:
-        return "Approaching dormancy"
-    return "Engaged"
+def gemini_key():
+    """GEMINI_API_KEY from the environment, else Streamlit Secrets; None when neither is set."""
+    if os.environ.get("GEMINI_API_KEY"):
+        return os.environ["GEMINI_API_KEY"]
+    try:
+        return st.secrets.get("GEMINI_API_KEY")
+    except Exception:  # no secrets file at all
+        return None
 
 
 all_tx, DATA = dataset()
@@ -35,10 +49,7 @@ st.info(
 )
 
 tx = all_tx[all_tx["date"] < pd.Timestamp(as_of) + pd.Timedelta(days=1)]
-rfm = tx.groupby("customer").agg(last=("date", "max"), frequency=("invoice", "nunique"), monetary=("amount", "sum"))
-rfm["recency"] = (pd.Timestamp(as_of) - rfm["last"].dt.normalize()).dt.days
-rfm["status"] = rfm["recency"].apply(classify, threshold=threshold)
-rfm["monetary"] = rfm["monetary"].round(2)
+rfm = dashboard.status_table(all_tx, as_of, threshold)
 
 with st.expander("Definitions and provisional segment rules", expanded=True):
     d1, d2 = st.columns(2)
@@ -66,6 +77,45 @@ m = st.columns(4)
 m[0].metric("Customers with a purchase so far", f"{len(rfm):,}")
 for col, s in zip(m[1:], COLORS):
     col.metric(s, f"{int(counts.get(s, 0)):,}")
+
+ss = st.session_state
+up = ss.get("uploaded")
+settings = (id(up["invoices"]) if up else "bundled", as_of, threshold)
+if ss.get("ask", {}).get("settings") != settings:  # another dataset, date or threshold: the answer no longer applies
+    ss.pop("ask", None)
+with st.expander("Ask the Dashboard", expanded="ask" in ss):
+    st.caption("Answers come from the same calculations as the dashboard pages, for the dataset, date and threshold "
+               "selected above. Changing any of them clears the answer.")
+    for col, intent in zip(st.columns(len(dashboard.SHORTCUTS)), dashboard.SHORTCUTS):
+        if col.button(dashboard.INTENTS[intent][0], key=f"ask-{intent}", width="stretch"):
+            ss["ask"] = {"settings": settings, **dashboard.answer(intent, all_tx, DATA, as_of, threshold)}
+    key = gemini_key() if DATA["bundled"] else None  # uploaded data: buttons only, never a Gemini call
+    if key:
+        with st.form("ask-form", border=False):
+            typed = st.text_input("Or type a question", max_chars=200,
+                                  placeholder="For example: what share of customers are dormant?")
+            st.caption("Typed questions are sent to Google's Gemini API, which only picks one of the supported "
+                       "questions; the answer is computed here. Do not include personal information.")
+            if st.form_submit_button("Ask") and typed.strip():
+                try:
+                    intent = gemini_router.route(typed.strip(), key)
+                except gemini_router.Unavailable:
+                    ss["ask"] = {"settings": settings, "question": None, "context": None, "text": SERVICE_DOWN}
+                else:
+                    ss["ask"] = {"settings": settings, "question": None, "context": None, "text": UNSUPPORTED} \
+                        if intent == gemini_router.UNSUPPORTED else \
+                        {"settings": settings, "typed": True, **dashboard.answer(intent, all_tx, DATA, as_of, threshold)}
+    else:
+        st.caption("Typed questions are available only for the Online Retail II demo, so nothing about uploaded data "
+                   "is sent anywhere." if not DATA["bundled"] else
+                   "Typed questions are switched off because no Gemini API key is configured.")
+    if "ask" in ss:
+        a = ss["ask"]
+        st.markdown((f"**{a['question']}** " if a["question"] else "") + a["text"])
+        if a.get("typed"):
+            st.caption("Your question was matched to the supported question in bold.")
+        if a["context"]:
+            st.caption(a["context"])
 
 st.subheader("Recency distribution")
 color = alt.Color("status:N", scale=alt.Scale(domain=list(COLORS), range=list(COLORS.values())), title="Status")

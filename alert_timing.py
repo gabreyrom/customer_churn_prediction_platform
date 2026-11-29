@@ -83,6 +83,23 @@ def score(snap):
     return snap
 
 
+def read_capture(md, n=200):
+    """The top-N capture table of a generated report, as rows (lead, events, ranker, capture) for `Capture @n`.
+    Read back from the report so the website's chart always shows the published numbers."""
+    lines = md.splitlines()
+    start = next(i for i, l in enumerate(lines) if l.startswith("| Lead | Events | Ranker |"))
+    cells = lambda l: [c.strip() for c in l.strip().strip("|").split("|")]
+    col = cells(lines[start]).index(f"Capture @{n}")
+    rows = []
+    for l in lines[start + 2:]:
+        if not l.startswith("|"):
+            break
+        c = cells(l)
+        rows.append({"lead": int(c[0].split()[0]), "events": int(c[1].replace(",", "")), "ranker": c[2],
+                     "capture": float(c[col].rstrip("%")) / 100})
+    return pd.DataFrame(rows)
+
+
 def report(snap):
     pct = lambda v: "–" if pd.isna(v) else f"{v:.1%}"
     ev = events(snap)
