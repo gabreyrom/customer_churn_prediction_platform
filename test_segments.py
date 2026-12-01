@@ -87,35 +87,153 @@ def test_real_data_no_future_and_one_segment():
         assert (full["last"] <= pd.Timestamp(d)).all() and (full["frequency"] >= 1).all()
 
 
-def test_pages_share_controls_and_respect_reference_period():
+def test_sections_share_controls_and_respect_reference_period():
     import datetime as dt
 
     from streamlit.testing.v1 import AppTest
     texts = lambda at: " ".join(e.value for e in [*at.caption, *at.error, *at.info, *at.warning])
-    status = AppTest.from_file("results_page.py", default_timeout=60).run()
+    status = AppTest.from_file("analytics_page.py", default_timeout=120).run()
     status.date_input[0].set_value(dt.date(2011, 3, 31)).run()
     status.selectbox[0].set_value(60).run()
     assert not status.exception and ("Dormancy date if there is no further purchase" in texts(status)
                                      or "Dormancy threshold reached on" in texts(status))
-    seg = AppTest.from_file("segments_page.py", default_timeout=60)
+    seg = AppTest.from_file("analytics_page.py", default_timeout=120)
     seg.session_state["as_of"], seg.session_state["threshold"] = status.session_state["as_of"], status.session_state["threshold"]
-    seg.run()                                    # the other page picks up both settings from the shared state
+    seg.run()                                    # a new session picks up both settings from the shared state
     assert not seg.exception and seg.date_input[0].value == dt.date(2011, 3, 31) and seg.selectbox[0].value == 60
-    assert "31 Mar 2011" in seg.info[0].value and "60 days" in seg.info[0].value
+    assert any("**Cutoffs** from the reference dates" in c.value for c in seg.caption)
     inv = pd.read_csv("processed/invoices.csv.gz", dtype={"customer": str, "invoice": str}, parse_dates=["date"])
     members = lambda t: sg.assign(sg.rfm_table(inv, "2011-03-31"), sg.cutoffs(inv, "2011-03-31", t), t)
     top = lambda a: a[a["segment"] == sg.ORDER[0]].sort_values("monetary", ascending=False).iloc[0]   # default timeline
     act = members(60)
-    assert seg.metric[1].value == f"{len(act):,}" and seg.metric[3].value == f"{act['new'].sum():,}"
+    tiles = {m.label: m.value for m in seg.metric}
+    assert tiles["Active (segmented)"] == f"{len(act):,}" and tiles["Recently acquired (flag)"] == f"{act['new'].sum():,}"
     assert f"Dormancy date if there is no further purchase: {sg.dormancy_date(top(act)['last'], 60):%d %b %Y}" in texts(seg)
     seg.selectbox[0].set_value(120).run()        # the date follows the threshold
     assert f"Dormancy date if there is no further purchase: {sg.dormancy_date(top(members(120))['last'], 120):%d %b %Y}" in texts(seg)
     seg.date_input[0].set_value(dt.date(2010, 6, 30)).run()   # before the reference period: explained, date untouched
-    assert not seg.exception and "No segments for 30 Jun 2010" in seg.error[0].value and not seg.metric
+    assert not seg.exception and "No segments for 30 Jun 2010" in seg.error[0].value
+    assert "Active (segmented)" not in [m.label for m in seg.metric] and seg.metric   # status still shown
     assert seg.session_state["as_of"] == dt.date(2010, 6, 30)
     status.session_state["as_of"], status.session_state["threshold"] = seg.session_state["as_of"], seg.session_state["threshold"]
     status.run()                                 # the status page still works for that early date
     assert not status.exception and status.date_input[0].value == dt.date(2010, 6, 30) and status.metric
+
+
+def test_clusters_cover_the_segmented_customers():
+    inv = pd.read_csv("processed/invoices.csv.gz", dtype={"customer": str, "invoice": str}, parse_dates=["date"])
+    act = sg.assign(sg.rfm_table(inv, "2011-12-09"), sg.cutoffs(inv, "2011-12-09", 90), 90)
+    res, reason = sg.clusters(act)
+    pts, prof = res["points"], res["profile"]
+    assert reason is None and list(pts.index) == list(act.index)                       # same customers, same order
+    assert list(prof.index) == [f"Cluster {i}" for i in range(1, 5)] and prof["customers"].sum() == len(act)
+    assert prof["customers"].is_monotonic_decreasing and abs(prof["share"].sum() - 1) < 1e-9
+    assert prof.loc["Cluster 1", "monetary"] == pts.loc[pts["cluster"] == "Cluster 1", "monetary"].median()
+    assert 0 < res["explained"][1] <= res["explained"][0] < 1
+    again = sg.clusters(act)[0]                                                         # fixed seed: same result
+    assert (again["points"]["cluster"] == pts["cluster"]).all() and (again["points"]["pc1"] == pts["pc1"]).all()
+    assert sg.clusters(act.head(sg.MIN_CLUSTER_CUSTOMERS - 1)) == (None, "too_few_customers")
+    same = pd.concat([act.iloc[[0, 1, 2]]] * 20)                                        # 60 rows, 3 distinct profiles
+    assert sg.clusters(same) == (None, "too_few_profiles")
+
+
+def test_scatter_axes_swap_and_filter():
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("analytics_page.py", default_timeout=120).run()
+    x, y = at.selectbox(key="scatter-x"), at.selectbox(key="scatter-y")
+    assert (x.value, y.value) == ("monetary", "recency") and not at.exception
+    cap = lambda: next(c.value for c in at.caption if "active customer (" in c.value)
+    assert "Dashed line: 60 days since the last purchase" in cap() and "top right" in cap() and "(2,884 of 2,884 shown)" in cap()
+    at.selectbox(key="scatter-y").set_value("monetary").run()                           # same field as X: the axes swap
+    assert (at.selectbox(key="scatter-x").value, at.selectbox(key="scatter-y").value) == ("recency", "monetary")
+    at.button[[b.label for b in at.button].index("Swap axes")].click().run()
+    assert (at.selectbox(key="scatter-x").value, at.selectbox(key="scatter-y").value) == ("monetary", "recency")
+    at.selectbox(key="scatter-x").set_value("tenure").run()
+    at.selectbox(key="scatter-y").set_value("frequency").run()                          # no recency axis: no dashed line
+    assert "Dashed line" not in cap()
+    pills = next(b for b in at.button_group if b.label == "RFM groups shown")
+    pills.set_value(["Low activity"]).run()
+    assert "(893 of 2,884 shown)" in cap() and not at.exception
+    next(b for b in at.button_group if b.label == "RFM groups shown").set_value([]).run()
+    assert any("Choose at least one RFM group" in i.value for i in at.info)
+    prof = next(t for t in at.table if "Name" in t.value.columns).value                  # the clusters still cover everyone
+    assert prof["Customers"].str.replace(",", "").astype(int).sum() == 2884 and len(prof) == 4
+    saved, sg.MIN_CLUSTER_CUSTOMERS = sg.MIN_CLUSTER_CUSTOMERS, 10 ** 6                 # too few customers to cluster
+    try:
+        at = AppTest.from_file("analytics_page.py", default_timeout=120).run()
+    finally:
+        sg.MIN_CLUSTER_CUSTOMERS = saved
+    assert not at.exception and any("No clusters for this snapshot" in i.value for i in at.info)
+    assert at.selectbox(key="scatter-x").value == "monetary" and any(m.label == "Active (segmented)" for m in at.metric)
+    assert not any("Name" in t.value.columns for t in at.table)                         # no profile table, the rest stays
+
+
+def test_tabs_and_customer_history():
+    import datetime as dt
+
+    import dashboard as db
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("analytics_page.py", default_timeout=120).run()
+    assert [t.label for t in at.tabs] == ["Status & Outreach", "Customer History", "RFM Segments", "PCA Clusters"]
+    inv = pd.read_csv("processed/invoices.csv.gz", dtype={"customer": str, "invoice": str}, parse_dates=["date"])
+    rfm = db.status_table(inv, at.session_state["as_of"], at.session_state["threshold"])
+    pick = rfm[rfm["status"] == "Dormant"].index[0]                       # any customer, chosen in Customer History only
+    at.selectbox(key="history-customer").set_value(pick).run()
+    tiles = {m.label: m.value for m in at.metric}
+    assert not at.exception and tiles["Days since last purchase"] == f"{rfm.loc[pick, 'recency']:,}" and tiles["Status"] == "Dormant"
+    assert any(f"Customer {pick} purchase timeline" in h.value for h in at.subheader)
+    last = inv[inv["customer"] == pick]["date"].max().normalize()
+    assert tiles["Most recent purchase"] == f"{last:%d %b %Y}"
+    assert tiles["Reached dormancy threshold on"] == f"{sg.dormancy_date(last, 90):%d %b %Y}"     # already dormant
+    near = rfm[rfm["status"] == "Approaching dormancy"]
+    md = " ".join(m.value for m in at.markdown)
+    assert (f"**{len(near) / len(rfm):.1%} of customers are approaching dormancy:**" in md
+            and f"{(near['recency'] >= 83).sum():,} of them within the next 7 days" in md)
+    act = sg.assign(sg.rfm_table(inv, at.session_state["as_of"]), sg.cutoffs(inv, at.session_state["as_of"], 90), 90)
+    summ = sg.summary(act)
+    top = summ["customers"].idxmax()
+    assert f"**Largest segment: {top}**, {summ.loc[top, 'customers']:,} of {len(act):,} active customers" in md
+    assert f"**{len(act):,} active customers in 4 clusters**" in md
+    assert any("Cluster numbers and names can change across snapshots" in w.value for w in at.warning)
+    for gone in ("Reading the clusters", "Definitions", "The eight groups and key limitations"):
+        assert gone not in md + " ".join(h.value for h in at.subheader)
+    assert "Key limitations" in [h.value for h in at.subheader]
+    # readable customer tables: labelled columns, no repeated status column
+    watch, dormant = (d.value for d in at.dataframe[:2])
+    assert list(watch.columns) == list(dormant.columns) == ["customer", "recency", "frequency", "monetary"]
+    assert list(watch["customer"]) == list(near.sort_values(["recency", "monetary"], ascending=False).index[:10])
+    btn = next(b for b in at.button if "Customer History" in b.label or "open its history" in b.label)
+    assert btn.disabled and btn.label == "Select a row to open its history"          # nothing selected yet
+    segs = next(t.value for t in at.table if "Description" in t.value.columns)
+    assert dict(zip(segs["RFM"], segs["Description"])) == sg.DESCRIPTIONS and len(segs) == 8
+    assert [m.label for m in at.metric if m.label in ("Active (segmented)", "Recently acquired (flag)",
+                                                      "Dormant (not segmented)")] == ["Active (segmented)", "Recently acquired (flag)"]
+    # PCA: names agree with the profile medians and the active customers' thirds; axes follow the signed loadings
+    res = sg.clusters(act)[0]
+    prof, load = res["profile"], res["loadings"]
+    q = act[["recency", "frequency", "monetary"]].quantile([1 / 3, 2 / 3])
+    table = next(t.value for t in at.table if "Name" in t.value.columns).rename(columns={"Name": "name"})
+    for c, r in prof.iterrows():
+        words = set(table.at[c, "name"].lower().split(", "))
+        expect = {w for w, hit in (("recent", r.recency < q.at[1 / 3, "recency"]), ("less recent", r.recency > q.at[2 / 3, "recency"]),
+                                   ("infrequent", r.frequency < q.at[1 / 3, "frequency"]), ("frequent", r.frequency > q.at[2 / 3, "frequency"]),
+                                   ("low spend", r.monetary < q.at[1 / 3, "monetary"]), ("high spend", r.monetary > q.at[2 / 3, "monetary"])) if hit}
+        assert words == (expect or {"mid-range"}), (c, words, expect)
+    assert table.loc["Cluster 4", "name"] == "Recent, frequent, high spend" and table.loc["Cluster 1", "name"] == "Mid-range"
+    axes = next(m.value for m in at.markdown if m.value.startswith("**Moving right (PC1)**"))
+    assert load.at["pc1", "frequency"] > 0.4 and "more invoices" in axes.split("**Moving up")[0]
+    assert load.at["pc2", "recency"] > 0.4 and "a longer time since the last purchase" in axes.split("**Moving up")[1]
+    # Customer History: labels show status; a customer missing from a new snapshot falls back to the watchlist top
+    options = at.selectbox(key="history-customer").options
+    assert f"{pick} · Dormant" in options
+    late = inv.groupby("customer")["date"].min().idxmax()                            # first purchase is the latest
+    at.selectbox(key="history-customer").set_value(late).run()
+    at.date_input[0].set_value(dt.date(2011, 6, 30)).run()
+    early = db.status_table(inv, dt.date(2011, 6, 30), 90)
+    top = early[early["status"] == "Approaching dormancy"].sort_values(["recency", "monetary"], ascending=False).index[0]
+    assert not at.exception and late not in early.index and at.selectbox(key="history-customer").value == top
+    model = AppTest.from_file("model_page.py", default_timeout=120).run()
+    assert not model.exception and [t.label for t in model.tabs] == ["Alert Timing", "Model Sensitivity"]
 
 
 if __name__ == "__main__":

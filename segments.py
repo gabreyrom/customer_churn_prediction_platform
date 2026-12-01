@@ -128,6 +128,62 @@ def summary(act):
     return out
 
 
+CLUSTERS = 4          # exploratory K-means clusters on the Customer Analytics page
+MIN_CLUSTER_CUSTOMERS = 40  # fewer active customers than this: no clusters (about 10 per cluster)
+
+
+def clusters(act, k=CLUSTERS, seed=0):
+    """Exploratory K-means clusters of the active customers in `assign`'s output, plus a 2-D PCA projection.
+
+    Features: recency, log(1 + frequency) and log(1 + monetary), each standardized (z-scores). The logs keep a handful
+    of very large buyers from forming their own clusters. K-means: k-means++ starts, 10 restarts, fixed seed; the run
+    with the lowest within-cluster sum of squares is kept. Clusters are numbered by size (Cluster 1 = largest), so a
+    number carries no meaning across dates or datasets. Returns (result, None), or (None, reason) with reason
+    'too_few_customers' or 'too_few_profiles'. Numpy only.
+    """
+    import numpy as np
+
+    if len(act) < MIN_CLUSTER_CUSTOMERS:
+        return None, "too_few_customers"
+    raw = act[["recency", "frequency", "monetary"]].astype(float)
+    if len(raw.drop_duplicates()) < k:
+        return None, "too_few_profiles"
+    X = np.column_stack([raw["recency"], np.log1p(raw["frequency"]), np.log1p(raw["monetary"])])
+    sd = X.std(0)
+    Z = (X - X.mean(0)) / np.where(sd > 0, sd, 1)
+    rng, best = np.random.default_rng(seed), None
+    for _ in range(10):
+        c = Z[rng.choice(len(Z), 1)]
+        for _ in range(k - 1):  # k-means++: next start drawn in proportion to squared distance
+            d = ((Z[:, None] - c[None]) ** 2).sum(-1).min(1)
+            c = np.vstack([c, Z[rng.choice(len(Z), p=d / d.sum())]])
+        for _ in range(300):
+            lab = ((Z[:, None] - c[None]) ** 2).sum(-1).argmin(1)
+            new = np.array([Z[lab == j].mean(0) if (lab == j).any() else c[j] for j in range(k)])
+            if np.allclose(new, c):
+                break
+            c = new
+        sse = ((Z - c[lab]) ** 2).sum()
+        if best is None or sse < best[0]:
+            best = (sse, lab)
+    lab = best[1]
+    sizes = pd.Series(lab).value_counts()
+    if len(sizes) < k:  # a cluster ended up empty: the profiles are too concentrated for k groups
+        return None, "too_few_profiles"
+    rank = {j: f"Cluster {i + 1}" for i, j in enumerate(sizes.sort_values(ascending=False, kind="stable").index)}
+    _, s, vt = np.linalg.svd(Z, full_matrices=False)       # Z is centred, so this is PCA
+    vt *= np.sign(vt[np.arange(len(vt)), np.abs(vt).argmax(1)])[:, None]   # fixed sign: largest loading positive
+    pcs = Z @ vt[:2].T
+    pts = act.assign(cluster=[rank[j] for j in lab], pc1=pcs[:, 0], pc2=pcs[:, 1])
+    names = [f"Cluster {i + 1}" for i in range(k)]
+    profile = pts.groupby("cluster").agg(customers=("recency", "size"), recency=("recency", "median"),
+                                         frequency=("frequency", "median"), monetary=("monetary", "median")).reindex(names)
+    profile.insert(1, "share", profile["customers"] / len(pts))
+    loadings = pd.DataFrame(vt[:2], index=["pc1", "pc2"], columns=["recency", "frequency", "monetary"])
+    return {"points": pts, "explained": (s ** 2 / (s ** 2).sum())[:2].tolist(), "profile": profile,
+            "loadings": loadings}, None
+
+
 if __name__ == "__main__":  # offline evaluation: later observed dormancy by segment. Not shown on the website.
     from pathlib import Path
 

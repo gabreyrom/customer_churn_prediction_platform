@@ -55,9 +55,9 @@ def test_impossible_profiles_are_rejected():
 
 def test_page_labels_and_no_customer_scores():
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file("sensitivity_page.py", default_timeout=60).run()
+    at = AppTest.from_file("model_page.py", default_timeout=60).run()
     assert not at.exception
-    text = " ".join(e.value for e in [*at.warning, *at.markdown, *at.caption])
+    text = " ".join(e.value for e in [*at.warning, *at.markdown, *at.caption, *at.info])
     for must in ("Model sensitivity, not the effect of an intervention", "not validated", "rfm+platt", "within the next **60 days**",
                  "reaching **90 days**", "no later independent holdout"):
         assert must in text, must
@@ -68,6 +68,37 @@ def test_page_labels_and_no_customer_scores():
     assert at.metric[0].value == "0.0%" and any("not eligible" in c.value for c in at.caption)
     at.number_input[2].set_value(1).run()                          # one invoice but first and last purchase 44 days apart
     assert any("single invoice" in e.value for e in at.error) and not at.metric
+
+
+def test_alert_timing_tab():
+    from pathlib import Path as _P
+    from streamlit.testing.v1 import AppTest
+
+    from alert_timing import read_capture
+    cap = read_capture(_P("processed/alert_timing.md").read_text(), 200).set_index(["lead", "ranker"])["capture"]
+    pct = lambda lead, r: f"**{cap[(lead, r)]:.1%}**"
+    plain = lambda lead, r: f"{cap[(lead, r)]:.1%}"
+    rule, rfm, rnd = "website rule (recency, then spend)", "rfm model", "random"
+    at = AppTest.from_file("app.py", default_timeout=120).run()
+    at.switch_page("model_page.py").run()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert f"The website watchlist captured {pct(7, rule)}, versus {pct(7, rnd)} for random selection." in text
+    assert (f"The experimental RFM model captured {pct(30, rfm)}, versus {pct(30, rnd)} for random selection and "
+            f"{pct(30, rule)} for the website watchlist.") in text
+    assert (f"At 60 days, the website watchlist captured {plain(60, rule)} of matched events and the experimental RFM "
+            f"model captured {plain(60, rfm)}, compared with {plain(60, rnd)} for random selection. The website watchlist "
+            f"prioritizes customers already close to dormancy, which explains its {plain(60, rule)} capture at this lead "
+            "time.") in text.replace("**", "")
+    assert "Neither approach" not in text
+    assert any("**Capture @200** is the share" in c.value for c in at.caption)
+    assert any("different denominators" in w.value and "no evidence on whether outreach prevents dormancy" in w.value
+               for w in at.warning)
+    assert not at.expander and not any("Lead time" in d.value.columns for d in at.dataframe)   # exact results live on Info
+    links = {l.proto.label: l.proto for l in at.get("page_link")}
+    assert links["View methods and exact results"].page == "info_page"
+    assert links["View methods and exact results"].query_string == "tab=methods&section=alert-timing"
+    assert any("Fixed 90-day threshold" in i.value for i in at.info)
 
 
 if __name__ == "__main__":

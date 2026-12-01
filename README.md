@@ -9,20 +9,23 @@ to help a retention team decide whom to contact when it can reach only a limited
 customers.
 
 > **Current stage: final submission (December 3).** Since the November 26 milestone: a fixed-window model
-> comparison, an external test of that modeling approach on CDNOW (refitted there, offline only), a plain-language
-> summary and chart on the Alert timing page, and a full local demo rehearsal
+> comparison, an external test of that modeling approach on CDNOW (refitted there, offline only), a redesign into
+> four destinations (Home, Customer Analytics, Model Analysis, Info) with a plain-language summary and chart for
+> Alert Timing, and a full local demo rehearsal
 > ([`artifacts/final/rehearsal.md`](artifacts/final/rehearsal.md)).
 >
-> - **On the website:** rule-based customer status and watchlist, [eight questions you can ask the dashboard](#ask-the-dashboard),
+> - **On the website:** customer status and a recency-based outreach watchlist, [eight questions you can ask the dashboard](#ask-the-dashboard),
 >   descriptive [RFM lifecycle segments](#rfm-lifecycle-segments), an [upload workflow](#using-your-own-data) for
->   descriptive analysis of your own transactions, and two clearly labeled analysis pages:
->   [Alert timing](#alert-timing) (a summary and chart, then the offline report as generated) and
+>   descriptive analysis of your own transactions, and two clearly labeled analyses on Model Analysis:
+>   [Alert timing](#alert-timing) (a summary and chart on Model Analysis; the exact results and full report on
+>   Info → Methods & Results) and
 >   [Model sensitivity](#model-sensitivity) (interactive, hypothetical input values only).
 > - **Not on the website:** predicted risk for any customer. The dormancy-risk models are exploratory and
 >   **not validated** (see [Offline modeling](#offline-modeling)), and they are never applied to uploaded data.
 > - See [Project status](#project-status) for what works where.
 >
-> **Live site:** https://gabriel-reynoso-customer-churn.streamlit.app (shows the last deployed milestone).
+> **Live site:** https://gabriel-reynoso-customer-churn.streamlit.app. The public app is the previous deployment and
+> already includes the Gemini chatbot. The **final redesign has been verified locally and is awaiting deployment**.
 
 ---
 
@@ -166,48 +169,93 @@ Then open **http://localhost:8501**. Press `Ctrl+C` in the terminal to stop the 
 
 ## Website tour
 
-Current screenshots are in [`artifacts/submission5/`](artifacts/submission5/).
+Current screenshots (1440 and 1920 px) are in [`artifacts/final/redesign/`](artifacts/final/redesign/); earlier
+ones are in [`artifacts/submission5/`](artifacts/submission5/) and [`artifacts/submission4/`](artifacts/submission4/).
 
-### 1. Main page (sidebar: "Home")
+The app has four destinations in a horizontal bar at the top: **Home**, **Customer Analytics**, **Model
+Analysis** and **Info**. There is no sidebar. Customer Analytics and Model Analysis split their content into
+horizontal tabs, so each task shows on its own without scrolling past the others; Info uses the same tabs. Business
+takeaways, chart interpretation and key limitations stay visible in the analysis tabs. Reference material is
+collapsed: **See data requirements** on Home (an upload can be completed with it closed) and the nested page details
+and method sections on Info. There are no popovers. Text uses the full width of its own card, callout or column.
 
-- **Headline and introduction:** "Protect Your Customer Lifecycle".
-- **Upload transaction data:** opens the Data page, where a CSV is checked before it is used.
-- **Open customer status:** opens the results page.
-- **Explore continuous monitoring:** informational only, **not implemented**.
-- **What you'll see:** a preview of the features. Dormancy-risk models are marked **Offline analysis**.
+### 1. Home
 
-### 2. Customer status
+A short header ("Protect your customer lifecycle") sits above two cards side by side; both main actions are visible
+without scrolling at 1440 and 1920 px. Screenshots: `01_home_1440.png`, `01_home_1920.png`, with an upload
+active `01b_home_upload_active_1440.png`, and the **About this demo** footer `01e_home_about_footer_1440.png`.
 
-Built from the Online Retail II data. The dataset's date range and the selected as-of date are
-shown at the top, so the "current" status always means status on that date within the
-dataset, not today.
+**Upload and check a CSV** (left card)
 
-| Control | Effect |
-|---|---|
-| As-of date | Uses only purchases on or before this date, then recalculates everything. Shared with the Customer segments page |
-| Dormancy threshold (60 / 90 / 120 days) | Moves the segment boundaries and the earliest as-of date you can choose. Shared with the Customer segments page |
-| Contact-list size N | Sets how many customers appear in the watchlist |
-| Customer | Shows that customer's invoices up to the as-of date |
+- The file picker comes first, followed by a checklist of the minimum requirements: columns `customer`, `invoice`,
+  `date` and `amount`; a CSV of up to 100 MB; 120 days of history for customer status and 394 days for RFM segments.
+- **Download CSV template** has its own full-width row, followed by a one-line privacy note: the file stays in the
+  session's memory and is not saved or sent anywhere.
+- **See data requirements** (closed by default) holds the full column table with examples, formatting rules,
+  invoice-line mapping, invalid-row and refund rules, and **Download a sample file with problems** for trying the
+  quality checks.
+- When a file is selected, the card says so with a link ("minimum_template.csv selected. Next: map the columns and
+  check the file ↓") that scrolls to **Check your file** below the cards: a preview, column mapping, row grain, date
+  order, dataset name and currency, then **Check this file** and the **quality summary**. Nothing is used until the
+  checks pass and you click **Use this dataset**, which opens Customer Analytics on your data.
+- While an uploaded file is in use, the card shows its file name ("In use: minimum_template.csv").
 
-What the page shows:
+See [Using your own data](#using-your-own-data) for the rules behind the checks.
 
-- **Status counts:** engaged, approaching dormancy, dormant.
-- **Recency distribution** with the threshold marked.
-- **Rule-based watchlist:** the top N *active* customers approaching dormancy.
-  - Ranked by recency, with customers closest to the threshold first.
-  - Ties are broken by higher gross spend.
-  - This is **not** predicted dormancy risk.
-- **Already dormant:** a separate re-activation list.
-- **Purchase timeline** for a selected customer: observed invoices up to the as-of date only. Below the
-  chart, *Dormancy date if there is no further purchase* = the latest purchase on or before the as-of
-  date plus the selected threshold. It is a calendar rule, not a model prediction. If that date has
-  already passed, it is marked on the chart and described as reached.
-- **Future dormancy risk:** a note that no customer is scored, pointing to the Alert timing and Model
-  sensitivity pages.
+**Sample Dataset: Online Retail II** (right card)
+
+- The sample's date range (01 Dec 2009 – 09 Dec 2011), 5,851 customers, 36,496 invoices and UCI source. These always
+  describe the bundled sample, even while an uploaded file is in use.
+- A live preview of the demo: the status counts on the sample's last day at the 90-day threshold ("As of 09 Dec
+  2011: 2,967 dormant, 512 approaching dormancy, 2,372 engaged"), from the same function as the dashboard tiles.
+- **Open demo** opens Customer Analytics on Online Retail II, replacing an uploaded file if one is in use.
+- With an upload in use, **Switch back to Online Retail II** returns to the sample and stays on Home.
+- **About this demo**, a short note at the bottom: what the demo shows, and that a production deployment would
+  connect to the company's transaction systems, refresh on a schedule and validate any predictive model on the
+  company's own data first.
+
+### 2. Customer Analytics
+
+Built from the dataset in use. The **observation (as-of) date** and **dormancy threshold** sit above the tab bar
+and apply to all four tabs; they stay selected as you switch tabs and while you visit other pages. The date shows as
+DD/MM/YYYY. Status always means status on that date within the dataset, not today. Screenshots: `02a`–`02d` (one per
+tab, 1440 and 1920 px), `02e` (an early date without segments), `02f`–`02g` (a sorted watchlist and the history it
+opens), `02h` (**See supported questions** in Ask the Dashboard) and `05_analytics_uploaded.png` (the uploaded
+template).
+
+**Status & Outreach tab** (default)
+
+Each tab opens with its result, right after its one-line intro; definitions and methods live on Info, linked from
+each tab.
+
+- **Status counts:** customers with a purchase so far, engaged, approaching dormancy, dormant. Below them, the share
+  of customers approaching dormancy and how many reach the threshold within the next 7 days, with the status rules
+  in one line.
+- **Ask the Dashboard** (below) beside the **Outreach watchlist** and its **contact capacity** (5–30): the top N
+  *active* customers approaching dormancy, ranked by recency (closest to the threshold first, ties by higher gross
+  spend). This is a rule, **not** predicted dormancy risk. Select a row and click **Open customer … in Customer
+  History** to switch to that tab with the customer selected; the button uses the customer ID behind the row, so
+  sorting the table or changing the capacity cannot open the wrong history, and the selection resets when the
+  dataset, date, threshold or capacity changes.
+- **Already dormant** (a separate re-activation list) beside the **recency distribution** with the threshold marked.
+- Both customer lists show **Customer ID**, **Days since last purchase**, **Invoices so far** and **Gross spend**
+  (thousands separators, with the dataset's currency symbol when it has one).
+- A note that no customer is scored, pointing to Model Analysis, and a link to the status rules on Info.
+
+**Customer History tab**
+
+- A searchable **customer** selector labelled with status (for example `15939 · Approaching dormancy`), starting on
+  the top customer of the watchlist; it works without visiting Status & Outreach first. If the selected customer has
+  no purchase by a newly chosen date, it returns to the top of the watchlist.
+- Cards for the **most recent purchase**, days since then, the **dormancy date if there is no further purchase**
+  (the latest purchase on or before the as-of date plus the threshold; a calendar rule, not a prediction) and status.
+  For a customer who has already crossed the threshold, the card shows the date it was reached instead.
+- Invoices and gross spend so far, then the **purchase timeline** up to the as-of date.
 
 #### Ask the Dashboard
 
-Open **Ask the Dashboard** below the counts on **Customer Status**. For the Online Retail II demo,
+**Ask the Dashboard** sits just below the status counts in the **Status & Outreach** tab of **Customer Analytics**. An answer stays when you switch tabs. **See supported questions** inside the box opens the same list on Info (Pages → Easy to miss → Customer Analytics →
+Supported questions). For the Online Retail II demo,
 type any of the eight questions below or ask it in your own words. Answers use the selected dataset,
 as-of date, and dormancy threshold. Changing those settings clears the previous answer.
 
@@ -216,7 +264,7 @@ as-of date, and dormancy threshold. Changing those settings clears the previous 
 | How many customers are dormant? | The dormant customer count. |
 | How many customers are approaching dormancy? | The approaching dormancy count. |
 | How many customers are engaged? | The engaged customer count. |
-| Which RFM segment is largest? | The largest segment or tied segments, with the count and share of segmented active customers. If segments are unavailable, the answer gives the same reason as Customer Segments. |
+| Which RFM segment is largest? | The largest segment or tied segments, with the count and share of segmented active customers. If segments are unavailable, the answer gives the same reason as the RFM Segments tab. |
 | How many customers are in this snapshot? | The number of customers with an observed purchase by the as-of date. |
 | What percentage of customers are dormant? | The dormant count divided by the snapshot total. The percentage is unavailable if the total is zero. |
 | How many days without a purchase count as dormant? | The selected dormancy threshold, in days. |
@@ -227,54 +275,98 @@ as-of date, and dormancy threshold. Changing those settings clears the previous 
 - **Unsupported questions and service errors.** Unrelated, ambiguous, or multi-part questions show examples of supported questions. If the service is unavailable, the app shows a separate message and the shortcuts remain usable.
 - **Setup and code.** Typed questions appear when `GEMINI_API_KEY` is set via an environment variable or Streamlit Secrets. Use the Git-ignored `.streamlit/secrets.toml` locally or the app's Secrets settings on Community Cloud. `dashboard.py` handles answers and `gemini_router.py` makes the API call.
 
-![Main page](artifacts/submission5/main_page.png)
+**RFM Segments tab**
 
-![Customer status page](artifacts/submission5/results_page.png)
+Descriptive RFM lifecycle segments for customers who are **active** on the chosen date (definitions in the
+[next section](#rfm-lifecycle-segments)). For dates before the end of the reference period (30 Dec 2010 for Online
+Retail II) the tab explains why there are no segments; Status & Outreach and Customer History still work and the date
+is left as chosen.
 
-The earlier mock-data version is in [`artifacts/submission4/`](artifacts/submission4/).
+- **Largest segment** and its count and share of active customers (tied segments are named together), then counts
+  of active (segmented) and recently acquired customers and the three cutoffs with their reference dates.
+- **Customers by segment:** a bar chart and a table with each group's description, count, share and median days since
+  last purchase, invoices and gross spend over the last 365 days, and observed tenure.
+- **Customer scatterplot:** independent **X axis** and **Y axis** selectors over spend, recency, purchase frequency
+  and observed tenure (default X = spend, Y = recency). Choosing the field already on the other axis swaps the
+  axes; there is also a **Swap axes** button. Points are coloured by the eight RFM groups, and **RFM groups shown**
+  hides or shows groups. Hover shows the customer ID, RFM group, status and the actual values. Spend and frequency
+  cover the last 365 days (log scales). When recency is on an axis, a dashed line marks where customers start
+  approaching dormancy (threshold minus 30 days). The chart is descriptive: the watchlist stays the outreach list,
+  and spend is past purchasing, not revenue at risk.
+- **Inspect a segment:** pick a segment, click a customer row, and see that customer's purchase timeline. The table
+  labels the 365-day window of its invoice and spend columns.
+- **Key limitations**, with a link to how segments and cutoffs are built on Info.
 
-### 3. Customer segments
+**PCA Clusters tab**
 
-Descriptive RFM lifecycle segments for customers who are **active** on the chosen observation date
-(definitions in the [next section](#rfm-lifecycle-segments)). The screenshots above predate this page.
+- How many active customers the four clusters cover and how to read the profile table (each row is a typical
+  customer of the cluster), then the clusters on two PCA axes beside the profile table of each cluster's size and
+  median recency, invoices and spend.
+- **Cluster names** such as `Cluster 4 · Recent, frequent, high spend`: a word for each feature whose cluster median
+  lies strictly outside the middle third of that snapshot's active customers, or `Mid-range` when none does. The
+  cluster number stays in every label.
+- **What the axes mean**, from the signed loadings of the current fit (shown under the chart): on Online Retail II,
+  moving right generally means more invoices, higher spend and a more recent purchase, and moving up a longer time
+  since the last purchase. The explained-variance axis labels stay.
+- A visible note that cluster numbers and names can change across snapshots (dates, thresholds, datasets) and that
+  the clusters are exploratory; the eight RFM groups remain the dashboard's segmentation.
+- With fewer than 40 active customers, fewer than four distinct profiles, or no RFM segments for the date, the tab
+  says so in one line and the other tabs are unaffected.
+- A link to the clustering and PCA method on Info (standardized recency and log frequency and spend, K-means with
+  k-means++ and 10 restarts, seed 0, PCA by SVD). Code: `clusters` in [`segments.py`](segments.py), NumPy only.
 
-- **Shared controls:** the observation date and dormancy threshold are the same settings as on the
-  Customer status page. Changing either on one page carries over to the other.
-- **Dates before 30 Dec 2010:** the status page accepts them, but the segments page shows an explanation
-  instead of segments, because the cutoffs are learned from December 2010. The shared date is left as
-  chosen.
-- **Header:** the observation date, dormancy threshold, reference dates and the three cutoffs, with notes
-  on seasonality and shorter histories.
-- **Customers by segment:** a count per segment, and a summary table with the number of recently acquired
-  customers and the median recency, invoices, spend and observed tenure of each segment.
-- **Recency versus frequency:** one point per active customer. The dashed cutoff lines split the chart
-  into high/low R and F, and two colors show high versus low spend, so position and color together give
-  the segment. Hover shows the customer, segment, recently acquired flag and values.
-- **Inspect a segment:** pick a segment, click a customer row, and see the same purchase timeline and
-  conditional dormancy date as on the status page.
-- Segments are **not** dormancy probabilities, and say nothing about the effect of contacting a customer.
+### 3. Model Analysis
 
-### 4. Alert timing
+Offline, exploratory analyses of Online Retail II; no customer is scored, and the page says that these results never
+use uploaded data (with an upload active, a notice repeats it). Screenshots: `03a_alert_timing_*` and
+`03b_model_sensitivity_*`.
 
-Opens with a short plain-language summary and a grouped bar chart of Capture @200 at requested leads of 60, 30
-and 7 days (website rule, experimental RFM model, random selection), read from the generated report so the two
-always agree. A notice follows that it is a retrospective analysis of Online Retail II and does not estimate the
-effect of outreach. The full report, [`processed/alert_timing.md`](processed/alert_timing.md), is in the
-**Methods and detailed results** expander, exactly as generated. The page does not use the shared date or
-threshold. See [Alert timing](#alert-timing).
+**Alert Timing tab** (default)
 
-### 5. Model sensitivity
+- Three takeaways first, read from the generated report: **7 days ahead** the website watchlist captured 72.3%
+  against 9.9% for random selection; **30 days ahead** the experimental RFM model captured 15.5% against 9.9% for
+  random selection and 0.6% for the watchlist; **60 days ahead** the watchlist captured 0.0% and the RFM model 3.0%, against
+  10.3% for random selection; the watchlist's 0.0% follows from it prioritizing customers already close to dormancy.
+- The Capture @200 chart (website rule, experimental RFM model, random selection) with each lead time's matched-event
+  count, a one-sentence definition of **Capture @200**, and a caveat: different matched cohorts, an exploratory
+  retrospective evaluation, and no evidence on whether outreach prevents dormancy.
+- **View methods and exact results** opens Info on Methods & Results with the Alert Timing method and exact results
+  expanded, keeping the session (dataset, date, threshold and any answer). See [Alert timing](#alert-timing).
 
-Interactive. Pick a forecast horizon, enter two hypothetical customer profiles, and see what the model's
-equation returns for each, plus one-input-at-a-time charts. No real customer is scored. See
-[Model sensitivity](#model-sensitivity).
+**Model Sensitivity tab**
 
-### 6. Data
+- The not-an-intervention warning, then the forecast horizon with a note that the model is fixed at a 90-day
+  threshold (naming the Customer Analytics threshold when it differs).
+- **Two profiles:** enter two hypothetical customers; the outputs appear side by side with a two-bar comparison and a
+  plain line such as "B is 8.5 points higher than A".
+- One-input-at-a-time charts from profile A.
+- **Key limitations** (not validated, not causal, drift) and a link to the model, fit and coefficients on Info. See
+  [Model sensitivity](#model-sensitivity).
 
-Shows the dataset in use, and lets you upload, map, check and switch to your own CSV, or switch back to
-Online Retail II. See [Using your own data](#using-your-own-data).
+### 4. Info
 
-The shared observation date and dormancy threshold are kept while you visit these three pages.
+Three tabs in the same style as the analysis pages. Every number is read from the code or the generated reports, and
+each table or method appears once. Screenshots: `06a`–`06f` in `artifacts/final/redesign/` (`06e` is the page reached
+from **View methods and exact results**, `06f` the supported questions reached from **See supported questions**).
+
+- **Pages:** the three summary boxes, each opening with an underlined link to its page; **Easy to miss**, nested
+  sections on behaviour a reader could overlook (**Supported questions**: the eight Ask the Dashboard questions, read
+  from the chatbot's own intent list in `dashboard.INTENTS`, opened by **See supported questions** inside Ask the
+  Dashboard via `?tab=pages&section=questions`; uploads last for the session only, when a file is rejected, when Ask
+  the Dashboard clears an answer, settings carried across tabs and pages, the fixed 90-day dormancy definition of
+  Model Analysis, Online Retail II only); then the app-wide **Limits**.
+- **Data & Definitions:** dataset coverage and cleaning rules; purchase and dormancy definitions with a table of
+  each status's recency range at 60, 90 and 120 days, read off the status rule in `dashboard.classify`; RFM features
+  with the Online Retail II cutoffs at the same thresholds; **Terms in the analyses** (PC1/PC2, lead time, matched
+  event, Capture @200, random selection); uploaded-data requirements (the full column table stays on Home); data and
+  privacy.
+- **Methods & Results:** grouped by page, with the tab names: **Customer Analytics** (RFM Segments with the offline
+  segment evaluation report, PCA Clusters) and **Model Analysis** (Alert Timing, Model Sensitivity). Each section has
+  a visible one-line summary above it. Alert Timing opens with four plain-language bullets (the dormancy event,
+  matching weekly lists to events, Capture @200, the retrospective limitation), then the generated report unchanged,
+  one nested section per report section, so the exact results table appears once. Links from the analysis tabs open
+  this tab with the matching section expanded (`?tab=methods&section=alert-timing|segments|clusters|sensitivity`);
+  the Status & Outreach link opens Data & Definitions (`?tab=data`).
 
 ---
 
@@ -290,7 +382,7 @@ are this project's own choices, and no published methodology is reproduced.
 
 | Measure | Definition |
 |---|---|
-| Recency | Days from the last valid purchase to the observation date (whole history, as on the status page) |
+| Recency | Days from the last valid purchase to the observation date (whole history, as in Status & Outreach) |
 | Frequency | Distinct valid invoices in the **trailing 365 days** |
 | Monetary | Gross spend (£) on those invoices; returns not netted, same cleaning rules |
 | Observed tenure | Days from the first **observed** purchase to the observation date |
@@ -299,7 +391,7 @@ are this project's own choices, and no published methodology is reproduced.
 and spend grow with the amount of history observed. Among the reference-type customers the median
 cumulative invoice count rises from 5 (Dec 2010) to 8 (Sep 2011), while the 365-day count stays at 5. A
 fixed cutoff on cumulative values would label more customers "high" just because more history is visible.
-The status page still shows whole-history frequency and spend, so the two pages can show different values
+Status & Outreach still shows whole-history frequency and spend, so the two sections can show different values
 for a customer.
 
 **Shorter available history.** A customer first seen fewer than 365 days ago is compared on less than a
@@ -329,7 +421,7 @@ The data start on 1 Dec 2009, so a first observed purchase may not be a customer
 ### Segments
 
 Every **active** customer gets exactly one of the eight segments. Dormancy status is separate: dormant
-customers keep their status on the status page and have no segment. A segment describes one date; it is
+customers keep their status in Status & Outreach and have no segment. A segment describes one date; it is
 not a prediction and not a permanent label.
 
 | Segment | R | F | M |
@@ -387,13 +479,13 @@ shown on the website, because later outcomes are not known on the observation da
 
 ## Using your own data
 
-**Data** page → upload a CSV → map the columns → **Check this file** → **Use this dataset**.
-The page offers two downloads: **Download minimum CSV template** (the four columns `customer`, `invoice`,
+**Home** → **Upload and check a CSV** → map the columns → **Check this file** → **Use this dataset**.
+Home offers two downloads: **Download CSV template** (the four columns `customer`, `invoice`,
 `date`, `amount`; one row per invoice; synthetic; passes every check and has enough history for segments)
 and a separate sample file with extra columns and invalid rows for trying the quality checks. Upload
-guidelines sit next to the buttons. The status and
-segments pages then run on your file until you switch back or close the page. Online Retail II is always
-available. Code: [`upload.py`](upload.py), [`data_page.py`](data_page.py).
+guidelines are under **See data requirements** in the upload card. Customer Analytics then runs on your file
+until you switch back or close the page. Online Retail II is always
+available. Code: [`upload.py`](upload.py), [`main_page.py`](main_page.py).
 
 ### Canonical invoice table
 
@@ -447,7 +539,7 @@ segments are available.
   uploaded file: five weekly dates starting 366 days after its first purchase (for Online Retail II this
   rule gives 2 – 30 Dec 2010).
 - Segments therefore need **394 days** of history and at least 100 reference customer rows. With less, the
-  status page works and the segments page explains why it cannot.
+  Status & Outreach works and the RFM Segments tab explains why it cannot.
 - The single-month reference period can be unrepresentative of the year, as for the bundled data.
 
 ### Limits
@@ -461,7 +553,7 @@ segments are available.
   disk, stored, or sent to another service, and it is gone after a reload. On the hosted site that memory
   is on the hosting provider's server.
 - **Size and speed.** Tested locally with the raw UCI file (95 MB, 1.07 million rows): the check took about
-  4 seconds and the status and segments pages then loaded in about a second. The server process grew to
+  4 seconds and the Customer Analytics sections then loaded in about a second (measured before the redesign). The server process grew to
   about 670 MB. Upload time on the hosted site depends on the connection and was not measured. A free
   hosted app has limited memory shared by all visitors, so files near the 100 MB limit, or several large
   uploads at once, may restart it. `maxUploadSize` in `.streamlit/config.toml` can be lowered.
@@ -472,8 +564,9 @@ segments are available.
 ## Alert timing
 
 Report: [`processed/alert_timing.md`](processed/alert_timing.md), from `python alert_timing.py`. Offline,
-exploratory, Online Retail II only, 90-day threshold. The website's Alert timing page opens with a short summary
-and a Capture @200 chart read from this report by `alert_timing.read_capture`, followed by the report itself.
+exploratory, Online Retail II only, 90-day threshold. On the website, the **Alert Timing** tab of Model Analysis shows
+three takeaways and a Capture @200 chart read from this report by `alert_timing.read_capture`; the exact results and
+the full report are on **Info → Methods & Results → Alert Timing**, after a plain-language summary of the method.
 
 - **Question:** what was knowable 60, 30 and 7 days before a dormancy event that was **later observed**?
 - **Matching:** scoring is weekly, so the alert date is the latest scoring date at least L days before the
@@ -508,7 +601,8 @@ and a Capture @200 chart read from this report by `alert_timing.read_capture`, f
 
 ## Model sensitivity
 
-Page: **Model sensitivity**. Report: [`processed/model_sensitivity.md`](processed/model_sensitivity.md).
+Website: the **Model Sensitivity** tab of Model Analysis; the model, fit, coefficients and full report are on
+**Info → Methods & Results → Model Sensitivity**. Report: [`processed/model_sensitivity.md`](processed/model_sensitivity.md).
 Code: [`sensitivity.py`](sensitivity.py).
 
 - **What it is:** how one model's output changes when its input values change. It is **not** a prediction
@@ -517,7 +611,7 @@ Code: [`sensitivity.py`](sensitivity.py).
   count and gross spend, then Platt recalibration. **Threshold:** 90 days. **Horizons:** 30, 60 and 90
   days (90 is exploratory).
 - **Inputs** are the weekly-snapshot features, cumulative since the first observed purchase. They are not
-  the trailing 365-day values of the segments page.
+  the trailing 365-day values of the RFM Segments tab.
 - **Eligibility:** at horizon h a recency below 90 − h cannot reach 90 days in time, so the output is
   exactly 0, then jumps at the boundary. The page and report show this rather than smoothing it.
 - **Realistic profiles only:** recency 0–89; tenure ≥ recency; a single invoice requires tenure = recency;
@@ -683,30 +777,31 @@ python test_cdnow.py             # split boundaries; test labels never reach the
 | Problem definition and dormancy rule | ✅ Defined (threshold is provisional) |
 | Data audit and cleaning of Online Retail II | ✅ Done (`prepare_data.py`, `processed/data_quality.md`) |
 | RFM status, segment counts, timelines on real data | ✅ Works |
-| Rule-based top-N watchlist | ✅ Works. A rule, not a prediction |
-| Upload of compatible transaction data (CSV, column mapping, validation, own segment cutoffs) | ✅ On the website (`data_page.py`). Descriptive analysis only, session only |
+| Recency-based top-N outreach watchlist | ✅ Works. A rule, not a prediction |
+| Upload of compatible transaction data (CSV, column mapping, validation, own segment cutoffs) | ✅ On the website (Home, `main_page.py`). Descriptive analysis only, session only |
 | Time-aware use of cancellations and returns | ⏳ Planned |
 | Weekly snapshots, censoring-aware labels, calendar split | ✅ Done, offline (`build_snapshots.py`) |
 | Initial logistic-regression baselines (AUC, Brier) | ✅ Done, offline (`train_baselines.py`). Not shown on the site |
 | Calibration, eligible-group and top-N evaluation; recalibration study | ✅ Done, offline (`evaluate_models.py`). Test results exploratory |
-| RFM lifecycle segments: eight groups plus a recently acquired flag (trailing 365-day window, fixed Dec 2010 cutoffs) | ✅ On the website (`segments_page.py`). Descriptive, not a prediction |
+| RFM lifecycle segments: eight groups plus a recently acquired flag (trailing 365-day window, fixed Dec 2010 cutoffs) | ✅ On the website (Customer Analytics, `analytics_page.py`). Descriptive, not a prediction |
 | Shared observation date and threshold across pages; conditional dormancy date on the timeline | ✅ Works |
 | Later dormancy by segment | ✅ Done, offline (`processed/segment_evaluation.md`) |
 | Fixed-window features and pre-specified model comparison | ✅ Done, offline (`fixed_window.py`). Exploratory: no fresh holdout |
 | Prospective (frozen-model) confirmation | ⏳ Not possible within this dataset; plan in `processed/fixed_window_evaluation.md` |
 | External test of the modeling approach (CDNOW, refitted) | ✅ Done, offline (`cdnow_audit.py`, `cdnow_refit.py`). `fw180-days` beats recency alone on Brier score and AUC; no gain for contact lists. One cohort, one season per period. Tests the approach, not the Online Retail II coefficients |
-| Alert-timing analysis (60 / 30 / 7 days before observed dormancy) | ✅ Done, offline (`alert_timing.py`); report shown on the website. Retrospective, exploratory |
-| Model sensitivity | ✅ On the website for hypothetical inputs (`sensitivity_page.py`), plus an offline report. Model not validated |
-| Model-based alerts and per-customer predictions on the website | ⛔ Blocked: needs a frozen model confirmed on later or external data. The site still shows the rule-based watchlist |
+| Alert-timing analysis (60 / 30 / 7 days before observed dormancy) | ✅ Done, offline (`alert_timing.py`). Summary and chart on Model Analysis; exact results and full report on Info → Methods & Results. Retrospective, exploratory |
+| Model sensitivity | ✅ On the website for hypothetical inputs (Model Analysis, `model_page.py`), plus an offline report. Model not validated |
+| Model-based alerts and per-customer predictions on the website | ⛔ Blocked: needs a frozen model confirmed on later or external data. Outreach is still prioritized with the recency-based watchlist |
 | Predictions for uploaded data | ⛔ Not available: needs model training or transfer validation on that data |
 | Final demo rehearsal (all pages, template download → upload → activate → switch back) | ✅ Done locally on 28 Nov; no blockers ([`artifacts/final/rehearsal.md`](artifacts/final/rehearsal.md)) |
-| Chatbot | ⏳ Scheduled for December 3 |
-| Deployment to Streamlit Community Cloud | ✅ Live at https://gabriel-reynoso-customer-churn.streamlit.app (rule-based watchlist only) |
+| Ask the Dashboard (chatbot) | ✅ Implemented: eight question types. Typed questions use Gemini on the bundled Online Retail II demo when a key is configured; the two shortcut buttons work on bundled and uploaded data. Answers are calculated by the app |
+| Deployment to Streamlit Community Cloud | ✅ Live at https://gabriel-reynoso-customer-churn.streamlit.app (previous deployment, with the Gemini chatbot). The final redesign has been verified locally and is awaiting deployment |
 | Continuous monitoring integration | ❌ Out of scope for the course |
 
-All model fitting and evaluation is offline. The website shows model output only on the Model sensitivity
-page, for hypothetical inputs, and offline evaluation tables only on the Alert timing page. It shows no
-predicted risk for any customer and no outreach-effect values.
+All model fitting and evaluation is offline. Customer outreach is prioritized with the recency-based watchlist. The
+website shows model output only in the Model Sensitivity tab, for hypothetical inputs, and offline evaluation results
+only for Alert Timing: the summary and chart on Model Analysis, the exact tables on Info → Methods & Results. It shows
+no predicted risk for any customer and no outreach-effect values.
 
 ---
 
@@ -714,13 +809,14 @@ predicted risk for any customer and no outreach-effect values.
 
 ```
 .
-├── app.py                  # Entry point: page navigation and sidebar notice
-├── main_page.py            # Landing page
-├── results_page.py         # Customer status dashboard (status, watchlist, timeline)
-├── segments_page.py        # Customer segments page (RFM lifecycle segments)
-├── data_page.py            # Data page: dataset in use, CSV upload, column mapping, checks
-├── alerts_page.py          # Alert timing page: summary, Capture @200 chart, processed/alert_timing.md
-├── sensitivity_page.py     # Model sensitivity page (hypothetical inputs only)
+├── app.py                  # Entry point: top navigation (Home, Customer Analytics, Model Analysis, Info)
+├── main_page.py            # Home: the CSV upload workflow (mapping, checks, activation), the sample demo card,
+│                           #   the About this demo footer
+├── analytics_page.py       # Customer Analytics: Status & Outreach (with Ask the Dashboard), Customer History,
+│                           #   RFM Segments (scatterplot, drill-down), PCA Clusters
+├── model_page.py           # Model Analysis: Alert Timing (takeaways and chart) and Model Sensitivity
+├── info_page.py            # Info: Pages (summaries, easy-to-miss details incl. supported questions, limits),
+│                           #   Data & Definitions, Methods & Results (exact results and full reports)
 ├── upload.py               # Uploaded table -> canonical invoice table, validation, template and sample files
 ├── sensitivity.py          # Model equation from the stored coefficients; run it to rebuild them and the report
 ├── alert_timing.py         # Offline: lead-time matching, event-aligned and band tables
@@ -755,7 +851,8 @@ predicted risk for any customer and no outreach-effect values.
 │                           #   fixed_window_evaluation.md, cdnow_audit.md, cdnow_refit.md, cdnow_refit_frozen.json
 ├── requirements.txt        # streamlit, pandas, altair, numpy
 ├── .streamlit/config.toml  # Theme and upload size limit
-├── artifacts/final/        # Final screenshots of every page and the upload flow, rehearsal record
+├── artifacts/final/        # redesign/: final screenshots of the four destinations (1440 and 1920 px);
+│                           #   top-level images: pre-redesign pages and upload flow; rehearsal record
 ├── artifacts/submission5/  # Screenshots from the previous submission
 ├── artifacts/submission4/  # Screenshots of the earlier mockup
 ├── .gitignore              # Ignores data/ (raw workbook, snapshots, models), virtual environments, caches, and secrets

@@ -1,9 +1,32 @@
 [theme]
 base = "light"
-primaryColor = "#1f4e79"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f5f8"
-textColor = "#1c2430"
+# One neutral system: warm off-white ground, near-black ink, one teal accent for actions, links and focus.
+primaryColor = "#176D60"
+backgroundColor = "#FBFAF7"
+secondaryBackgroundColor = "#F0F2EF"
+textColor = "#172A2F"
+borderColor = "#D5DDD9"
+linkColor = "#176D60"
+linkUnderline = true
+baseRadius = "0.75rem"
+buttonRadius = "0.5rem"
+dataframeHeaderBackgroundColor = "#ECF1ED"
+# One heading scale (h1 40, h2 30, h3 20) and figures that never outgrow the h2.
+headingFontSizes = ["2.5rem", "1.875rem", "1.25rem", "1rem", "1rem", "1rem"]
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+metricValueFontSize = "1.875rem"
+metricValueFontWeight = 600
+# Callouts: information is neutral (contrast, not colour); warning, error and success keep their status hue
+# with dark text (all 7:1 or more).
+blueBackgroundColor = "#EEF3F0"
+blueTextColor = "#172A2F"
+yellowBackgroundColor = "#FBF1D9"
+yellowTextColor = "#5C4300"
+redBackgroundColor = "#FBE9E7"
+redTextColor = "#8A1F1F"
+greenBackgroundColor = "#E8F3EC"
+greenTextColor = "#1E5A3A"
+chartCategoricalColors = ["#17776C", "#A96015", "#586B7D", "#2D6D92", "#A54658"]
 
 [browser]
 gatherUsageStats = false

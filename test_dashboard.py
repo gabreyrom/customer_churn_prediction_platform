@@ -137,7 +137,9 @@ def test_request_holds_only_question_and_instructions():
 
 def page(as_of=None, threshold=None, uploaded=None):
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file("results_page.py", default_timeout=120)
+    at = AppTest.from_file("analytics_page.py", default_timeout=120)
+    if "GEMINI_API_KEY" not in os.environ:   # gemini(key=None): also hide a real key in .streamlit/secrets.toml
+        at.secrets["GEMINI_API_KEY"] = ""
     if uploaded:
         at.session_state["uploaded"] = uploaded
     if as_of:
@@ -146,8 +148,8 @@ def page(as_of=None, threshold=None, uploaded=None):
 
 
 def shown(at):
-    """(answer markdown, caption lines) inside the Ask the Dashboard expander."""
-    ex = next(e for e in at.expander if e.label == "Ask the Dashboard")
+    """(answer markdown, caption lines) inside the Ask the Dashboard panel."""
+    ex = next(c for c in at.container if c.key == "ask")
     md = [m.value for m in ex.markdown]
     return (md[-1] if md else None), [c.value for c in ex.caption]
 
@@ -171,7 +173,7 @@ def test_page_parity_all_intents():
             for threshold in (90, 120):
                 at = page(as_of, threshold)
                 t = tiles(at)
-                n = {k: int(v.replace(",", "")) for k, v in t.items()}
+                n = {k: int(t[k].replace(",", "")) for k in ("Customers with a purchase so far", "Dormant")}
                 total, dormant = n["Customers with a purchase so far"], n["Dormant"]
                 cuts = sg.availability(x, as_of, threshold)[0]
                 segs = sg.summary(sg.assign(sg.rfm_table(x, as_of), cuts, threshold))
