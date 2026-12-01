@@ -33,8 +33,8 @@ hr { margin: 2.5rem 0 1.5rem !important; }
 [class*="st-key-infolink"] [data-testid="stPageLink"] a span { color: #176D60; }
 </style>""")
 st.navigation([
-    st.Page("main_page.py", title="Home", default=True),
-    st.Page("analytics_page.py", title="Customer Analytics"),
-    st.Page("model_page.py", title="Model Analysis"),
-    st.Page("info_page.py", title="Info"),
+    st.Page("app_pages/main_page.py", title="Home", default=True),
+    st.Page("app_pages/analytics_page.py", title="Customer Analytics"),
+    st.Page("app_pages/model_page.py", title="Model Analysis"),
+    st.Page("app_pages/info_page.py", title="Info"),
 ], position="top").run()
