@@ -91,6 +91,15 @@ def test_alert_timing_tab():
             f"prioritizes customers already close to dormancy, which explains its {plain(60, rule)} capture at this lead "
             "time.") in text.replace("**", "")
     assert "Neither approach" not in text
+    assert (f"**What it means: the website watchlist is a late-warning tool.** Its weekly list of 200 caught "
+            f"{plain(7, rule)} of dormancy events 7 days ahead but {plain(60, rule)} 60 days ahead") in text
+    assert text.index("What it means") < text.index("7 days ahead") or "7 days ahead" not in text
+    import sensitivity as sv
+    coef = dict(zip(sv.FEATURES, sv.load()["horizons"]["60"]["coef"][1:]))  # default horizon on the Sensitivity tab
+    assert max(coef, key=lambda f: abs(coef[f])) == "days_since_last" and coef["frequency"] < 0 and coef["monetary"] < 0
+    assert ("**In this model, days since the last purchase has the largest effect at the 60-day horizon by a wide "
+            "margin**, raising the estimated risk; more invoices and higher spend lower it") in text
+    assert {"infolink-alert-timing", "infolink-sensitivity"} <= {c.key for c in at.container if c.key}
     assert any("**Capture @200** is the share" in c.value for c in at.caption)
     assert any("different denominators" in w.value and "no evidence on whether outreach prevents dormancy" in w.value
                for w in at.warning)

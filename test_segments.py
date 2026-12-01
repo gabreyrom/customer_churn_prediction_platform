@@ -187,13 +187,27 @@ def test_tabs_and_customer_history():
     assert tiles["Reached dormancy threshold on"] == f"{sg.dormancy_date(last, 90):%d %b %Y}"     # already dormant
     near = rfm[rfm["status"] == "Approaching dormancy"]
     md = " ".join(m.value for m in at.markdown)
-    assert (f"**{len(near) / len(rfm):.1%} of customers are approaching dormancy:**" in md
-            and f"{(near['recency'] >= 83).sum():,} of them within the next 7 days" in md)
+    stake = near["monetary"].sum()                                          # past spend of the approaching customers
+    assert (f"**{len(near) / len(rfm):.1%} of customers are approaching dormancy, with £{stake:,.0f} in past gross spend "
+            f"({stake / rfm['monetary'].sum():.1%} of all customers' spend).**" in md
+            and f"{(near['recency'] >= 83).sum():,} of them within the next 7 days" in md and "not revenue at risk" in md)
     act = sg.assign(sg.rfm_table(inv, at.session_state["as_of"]), sg.cutoffs(inv, at.session_state["as_of"], 90), 90)
     summ = sg.summary(act)
+    spend = act.groupby("segment")["monetary"].sum()                         # spend concentration leads RFM Segments
+    lead, drift = spend.idxmax(), sg.NAMES["LHH"]
+    assert lead == sg.NAMES["HHH"]
+    assert (f"**{lead}: {len(act[act['segment'] == lead]) / len(act):.0%} of active customers, "
+            f"{spend[lead] / spend.sum():.0%} of active customers' spend over the last {sg.WINDOW} days.**") in md
+    assert f"Another {(act['segment'] == drift).sum():,} **{drift}** customers" in md and f"hold {spend[drift] / spend.sum():.0%}:" in md
     top = summ["customers"].idxmax()
-    assert f"**Largest segment: {top}**, {summ.loc[top, 'customers']:,} of {len(act):,} active customers" in md
-    assert f"**{len(act):,} active customers in 4 clusters**" in md
+    assert f"Largest segment by count: **{top}**, {summ.loc[top, 'customers']:,} of {len(act):,} active customers" in md
+    prof = sg.clusters(act)[0]["profile"]                                    # the highest-spending cluster leads PCA
+    star = prof["monetary"].idxmax()
+    assert f"**{star} · " in md and f"{prof.loc[star, 'share']:.0%} of active customers and the highest-spending cluster**" in md
+    assert f"The {len(act):,} active customers in 4 clusters" in md
+    # the Info links sit near the top of each tab, styled as links (inside an infolink-* container)
+    keys = [c.key for c in at.container if c.key and c.key.startswith("infolink-")]
+    assert {"infolink-questions", "infolink-data", "infolink-segments", "infolink-clusters"} <= set(keys), keys
     assert any("Cluster numbers and names can change across snapshots" in w.value for w in at.warning)
     for gone in ("Reading the clusters", "Definitions", "The eight groups and key limitations"):
         assert gone not in md + " ".join(h.value for h in at.subheader)

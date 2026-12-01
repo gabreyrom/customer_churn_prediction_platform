@@ -37,6 +37,11 @@ def alert_timing():
     get = lambda lead, ranker: cap.query("lead == @lead and ranker == @ranker")["value"].iloc[0]
     rule, rfm, rnd = NAMES.values()
 
+    st.markdown(f"**What it means: the website watchlist is a late-warning tool.** Its weekly list of 200 caught "
+                f"{get(7, rule)} of dormancy events 7 days ahead but {get(60, rule)} 60 days ahead, and at 60 days "
+                f"neither approach beat random selection ({get(60, rnd)}). Reaching customers earlier would need an "
+                "approach shown to work further ahead.")
+    info_link("View methods and exact results", "alert-timing")
     with st.container(horizontal=True, gap="medium"):
         for title, text in (
             ("7 days ahead", f"The website watchlist captured **{get(7, rule)}**, versus **{get(7, rnd)}** for random "
@@ -78,7 +83,32 @@ def alert_timing():
         "looks back from events observed later, and the models involved are not validated. No customer was alerted or "
         "contacted, so it gives no evidence on whether outreach prevents dormancy.",
         icon=":material/info:")
-    info_link("View methods and exact results", "alert-timing")
+
+
+DRIVER_WORDS = {"days_since_last": "days since the last purchase", "tenure_days": "a longer customer tenure",
+                "frequency": "more invoices", "monetary": "higher spend"}
+
+
+def sensitivity_takeaway(M, h):
+    """One line read off this horizon's coefficients (per standard deviation of each input, before recalibration;
+    a positive Platt slope keeps their direction): the input with the largest effect, and which way the others push."""
+    coef = dict(zip(sv.FEATURES, M["coef"][1:]))
+    if M["platt"][0] <= 0:
+        return "**At this horizon the calibrator reverses the inputs' direction;** see the model on Info."
+    top = max(coef, key=lambda f: abs(coef[f]))
+    rest = sorted((f for f in coef if f != top and abs(coef[f]) >= 0.2), key=lambda f: -abs(coef[f]))
+    wide = all(abs(coef[top]) >= 2 * abs(coef[f]) for f in coef if f != top)
+    lead = (f"**In this model, {DRIVER_WORDS[top]} has the largest effect at the {h}-day horizon"
+            + (" by a wide margin" if wide else "") + "**, " + ("raising" if coef[top] > 0 else "lowering")
+            + " the estimated risk")
+    parts = []
+    for up in (False, True):
+        group = [DRIVER_WORDS[f] for f in rest if (coef[f] > 0) == up]
+        if group:
+            verb = ("raise" if up else "lower") + ("s" if len(group) == 1 else "")
+            parts.append(f"{' and '.join(group)} {verb} it")
+    return (lead + "".join(f"; {x}" for x in parts) + ". This describes the model's equation, not what would happen "
+            "to a real customer.")
 
 
 def model_sensitivity():
@@ -98,6 +128,8 @@ def model_sensitivity():
     h = c1.radio("Forecast horizon", [30, 60, 90], index=1, horizontal=True,
                  format_func=lambda v: f"{v} days" + (" (exploratory)" if P["horizons"][str(v)]["exploratory"] else ""))
     M = P["horizons"][str(h)]
+    st.markdown(sensitivity_takeaway(M, h))
+    info_link("View the model, fit and coefficients", "sensitivity")
     shared = st.session_state.get("threshold")
     c2.info(f"**Fixed {D}-day threshold.** The model estimates the chance of reaching **{D} days** without a valid "
             f"purchase within the next **{h} days**. It exists for this threshold only, so the threshold chosen in "
@@ -206,7 +238,6 @@ def model_sensitivity():
   as more history accumulates. They differ from the 365-day frequency and spend in the RFM Segments tab.
 """
     )
-    info_link("View the model, fit and coefficients", "sensitivity")
 
 
 tab_alerts, tab_sensitivity = st.tabs(["Alert Timing", "Model Sensitivity"])

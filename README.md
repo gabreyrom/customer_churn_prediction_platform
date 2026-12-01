@@ -225,12 +225,15 @@ template).
 
 **Status & Outreach tab** (default)
 
-Each tab opens with its result, right after its one-line intro; definitions and methods live on Info, linked from
-each tab.
+Every analysis tab (here and on Model Analysis) opens with a business takeaway right after its one-line intro,
+computed from the current snapshot, and then a green, underlined link to the matching Info section. Definitions and
+methods live on Info.
 
-- **Status counts:** customers with a purchase so far, engaged, approaching dormancy, dormant. Below them, the share
-  of customers approaching dormancy and how many reach the threshold within the next 7 days, with the status rules
-  in one line.
+- **Status counts:** customers with a purchase so far, engaged, approaching dormancy, dormant. Below them, the
+  takeaway: the share of customers approaching dormancy and their past gross spend (on the demo at 09 Dec 2011 and
+  90 days: 8.8% of customers, £1,047,867, 6.2% of all customers' spend; past purchasing, not revenue at risk), how
+  many reach the threshold within the next 7 days, the status rules in one line, and **View the status rules and
+  definitions**.
 - **Ask the Dashboard** (below) beside the **Outreach watchlist** and its **contact capacity** (5–30): the top N
   *active* customers approaching dormancy, ranked by recency (closest to the threshold first, ties by higher gross
   spend). This is a rule, **not** predicted dormancy risk. Select a row and click **Open customer … in Customer
@@ -240,7 +243,7 @@ each tab.
 - **Already dormant** (a separate re-activation list) beside the **recency distribution** with the threshold marked.
 - Both customer lists show **Customer ID**, **Days since last purchase**, **Invoices so far** and **Gross spend**
   (thousands separators, with the dataset's currency symbol when it has one).
-- A note that no customer is scored, pointing to Model Analysis, and a link to the status rules on Info.
+- A note that no customer is scored, pointing to Model Analysis.
 
 **Customer History tab**
 
@@ -282,8 +285,11 @@ Descriptive RFM lifecycle segments for customers who are **active** on the chose
 Retail II) the tab explains why there are no segments; Status & Outreach and Customer History still work and the date
 is left as chosen.
 
-- **Largest segment** and its count and share of active customers (tied segments are named together), then counts
-  of active (segmented) and recently acquired customers and the three cutoffs with their reference dates.
+- **Spend concentration first:** the segment with the largest share of last-year spend and the **Core, less recent**
+  group (frequent, high-spend customers whose last purchase is older than the reference median), then the largest
+  segment by count (ties named together). On the demo: Core customers are 21% of active customers and 66% of their
+  last-365-day spend; 180 Core, less recent customers (6%) hold 9%. Then counts of active (segmented) and recently
+  acquired customers, the three cutoffs with their reference dates, and **View how segments and cutoffs are built**.
 - **Customers by segment:** a bar chart and a table with each group's description, count, share and median days since
   last purchase, invoices and gross spend over the last 365 days, and observed tenure.
 - **Customer scatterplot:** independent **X axis** and **Y axis** selectors over spend, recency, purchase frequency
@@ -295,13 +301,14 @@ is left as chosen.
   and spend is past purchasing, not revenue at risk.
 - **Inspect a segment:** pick a segment, click a customer row, and see that customer's purchase timeline. The table
   labels the 365-day window of its invoice and spend columns.
-- **Key limitations**, with a link to how segments and cutoffs are built on Info.
+- **Key limitations**.
 
 **PCA Clusters tab**
 
-- How many active customers the four clusters cover and how to read the profile table (each row is a typical
-  customer of the cluster), then the clusters on two PCA axes beside the profile table of each cluster's size and
-  median recency, invoices and spend.
+- The highest-spending cluster first (on the demo, `Cluster 4 · Recent, frequent, high spend`: 14% of active
+  customers, median £5,464 and 13 invoices over the last 365 days), how many customers the clusters cover, how to
+  read the profile table, and **View the clustering and PCA method**; then the clusters on two PCA axes beside the
+  profile table of each cluster's size and median recency, invoices and spend.
 - **Cluster names** such as `Cluster 4 · Recent, frequent, high spend`: a word for each feature whose cluster median
   lies strictly outside the middle third of that snapshot's active customers, or `Mid-range` when none does. The
   cluster number stays in every label.
@@ -312,8 +319,8 @@ is left as chosen.
   the clusters are exploratory; the eight RFM groups remain the dashboard's segmentation.
 - With fewer than 40 active customers, fewer than four distinct profiles, or no RFM segments for the date, the tab
   says so in one line and the other tabs are unaffected.
-- A link to the clustering and PCA method on Info (standardized recency and log frequency and spend, K-means with
-  k-means++ and 10 restarts, seed 0, PCA by SVD). Code: `clusters` in [`segments.py`](segments.py), NumPy only.
+- The method on Info: standardized recency and log frequency and spend, K-means with k-means++ and 10 restarts,
+  seed 0, PCA by SVD. Code: `clusters` in [`segments.py`](segments.py), NumPy only.
 
 ### 3. Model Analysis
 
@@ -323,25 +330,30 @@ use uploaded data (with an upload active, a notice repeats it). Screenshots: `03
 
 **Alert Timing tab** (default)
 
-- Three takeaways first, read from the generated report: **7 days ahead** the website watchlist captured 72.3%
+- **What it means** first: the website watchlist is a late-warning tool. Its weekly list of 200 caught 72.3% of
+  dormancy events 7 days ahead but 0.0% 60 days ahead, and at 60 days neither approach beat random selection. Then
+  **View methods and exact results**, which opens Info on Methods & Results with the Alert Timing method and exact
+  results expanded, keeping the session (dataset, date, threshold and any answer). See [Alert timing](#alert-timing).
+- Three takeaway cards, read from the generated report: **7 days ahead** the website watchlist captured 72.3%
   against 9.9% for random selection; **30 days ahead** the experimental RFM model captured 15.5% against 9.9% for
   random selection and 0.6% for the watchlist; **60 days ahead** the watchlist captured 0.0% and the RFM model 3.0%, against
   10.3% for random selection; the watchlist's 0.0% follows from it prioritizing customers already close to dormancy.
 - The Capture @200 chart (website rule, experimental RFM model, random selection) with each lead time's matched-event
   count, a one-sentence definition of **Capture @200**, and a caveat: different matched cohorts, an exploratory
   retrospective evaluation, and no evidence on whether outreach prevents dormancy.
-- **View methods and exact results** opens Info on Methods & Results with the Alert Timing method and exact results
-  expanded, keeping the session (dataset, date, threshold and any answer). See [Alert timing](#alert-timing).
 
 **Model Sensitivity tab**
 
 - The not-an-intervention warning, then the forecast horizon with a note that the model is fixed at a 90-day
   threshold (naming the Customer Analytics threshold when it differs).
+- The takeaway for the chosen horizon, read from the model's coefficients: days since the last purchase has the
+  largest effect (by a wide margin at 30 and 60 days) and raises the estimated risk, while more invoices and higher
+  spend lower it. It describes the model's equation, not real customers. Then **View the model, fit and
+  coefficients**.
 - **Two profiles:** enter two hypothetical customers; the outputs appear side by side with a two-bar comparison and a
   plain line such as "B is 8.5 points higher than A".
 - One-input-at-a-time charts from profile A.
-- **Key limitations** (not validated, not causal, drift) and a link to the model, fit and coefficients on Info. See
-  [Model sensitivity](#model-sensitivity).
+- **Key limitations** (not validated, not causal, drift). See [Model sensitivity](#model-sensitivity).
 
 ### 4. Info
 
@@ -644,13 +656,15 @@ python sensitivity.py        # Nov 26 sensitivity -> processed/sensitivity_model
 python fixed_window.py       # fixed-window features and model comparison -> processed/fixed_window_evaluation.md
 python cdnow_audit.py        # CDNOW external-dataset audit (downloads to data/cdnow/) -> processed/cdnow_audit.md
 python cdnow_refit.py freeze && python cdnow_refit.py evaluate   # CDNOW refit -> processed/cdnow_refit.md
+python rhythm.py             # personal rhythm + gradient-boosted trees -> processed/rhythm_evaluation.md
 python test_snapshots.py && python test_baselines.py && python test_evaluation.py && python test_segments.py \
   && python test_alerts.py && python test_sensitivity.py && python test_upload.py \
-  && python test_fixed_window.py && python test_cdnow.py && python test_dashboard.py   # checks
+  && python test_fixed_window.py && python test_cdnow.py && python test_dashboard.py && python test_rhythm.py   # checks
 ```
 
 The modeling scripts need pandas and numpy; `evaluate_models.py` also needs matplotlib
 (`pip install matplotlib`), and so do `alert_timing.py` and `sensitivity.py`, which reuse its model fitting.
+`rhythm.py` and `test_rhythm.py` also need scikit-learn (`pip install scikit-learn`).
 `test_segments.py`, `test_sensitivity.py`, `test_upload.py` and `test_dashboard.py` also run the pages and need streamlit. These are not in `requirements.txt`, which lists only what the website needs.
 `evaluate_models.py` takes about 15 seconds. It also re-checks the snapshot pipeline on real data (an
 independent recomputation of 1,000 rows, and a truncation test for future data).
@@ -768,6 +782,36 @@ python test_cdnow.py             # split boundaries; test labels never reach the
   of the modeling approach at a second retailer, not confirmation of the Online Retail II model, and it does
   not measure the effect of outreach.
 
+### Personal rhythm and gradient-boosted trees
+
+Report: [`processed/rhythm_evaluation.md`](processed/rhythm_evaluation.md), from `python rhythm.py` (scikit-learn).
+Offline only; the website is unchanged.
+
+- **Question:** everyone is held to the same 90-day clock, but 40 silent days mean more for a weekly buyer than for a
+  quarterly one. Does silence measured against a customer's **own rhythm** help, and does a flexible model class help?
+- **Feature:** `rhythm` = days since the last purchase ÷ the customer's median gap between purchase days (purchases up
+  to the scoring date only), with a flag for customers who have only one purchase day.
+- **Candidates, fixed before the first run:** logistic regression on recency + rhythm; the `fw180-days` inputs +
+  rhythm; and scikit-learn gradient-boosted trees on the same inputs (fixed settings, not tuned). Same snapshots,
+  calendar split, eligible rows, bootstrap intervals and selection rule as `fixed_window.py`, compared against the
+  incumbents it recommended (`recency-elig` at 30 days, `fw180-days` at 60 and 90). Also scored: early warning with
+  the Alert Timing method, and an external refit on CDNOW.
+- **Results:**
+  - Adding rhythm to `fw180-days` changes the eligible Brier score by at most 0.0004 at any horizon, on validation,
+    test and CDNOW. At 90 days (exploratory) it meets the letter of the selection rule, but the difference is 0.25%
+    of the score: no practical gain. Rhythm mostly restates purchase frequency, and 42% of eligible training rows have
+    a single purchase day and so no rhythm.
+  - Gradient-boosted trees are never better than logistic regression with the same inputs; on validation their Brier
+    score is worse at every horizon and their probabilities are too extreme (calibration slopes 0.82–0.91).
+  - Contact lists do not change: every candidate stays within about a point of the website rule.
+  - Early warning: ranked among all active customers, no model reaches customers 60 days before dormancy (at most
+    1.7% at N = 200, against 10.3% at random). A post-hoc check among customers at the **same** distance from the
+    threshold shows a real signal from purchase history (AUC about 0.74), to which rhythm adds nothing. Using it would
+    need a different list design ("customers 30 days into their silence, most at risk first"), evaluated prospectively.
+- **Recommendation:** keep `recency-elig` (30 days) and `fw180-days` (60 and 90 days) as references; do not add rhythm
+  or the boosted trees; keep the website's recency watchlist. Next steps would be a within-band early-warning list
+  tested prospectively, a survival or BG/NBD benchmark, and data beyond transactions.
+
 ---
 
 ## Project status
@@ -788,6 +832,7 @@ python test_cdnow.py             # split boundaries; test labels never reach the
 | Later dormancy by segment | ✅ Done, offline (`processed/segment_evaluation.md`) |
 | Fixed-window features and pre-specified model comparison | ✅ Done, offline (`fixed_window.py`). Exploratory: no fresh holdout |
 | Prospective (frozen-model) confirmation | ⏳ Not possible within this dataset; plan in `processed/fixed_window_evaluation.md` |
+| Personal-rhythm feature and gradient-boosted trees (pre-specified comparison) | ✅ Done, offline (`rhythm.py`, scikit-learn). No practical gain over `fw180-days` on Online Retail II or CDNOW; boosted trees worse calibrated. Exploratory |
 | External test of the modeling approach (CDNOW, refitted) | ✅ Done, offline (`cdnow_audit.py`, `cdnow_refit.py`). `fw180-days` beats recency alone on Brier score and AUC; no gain for contact lists. One cohort, one season per period. Tests the approach, not the Online Retail II coefficients |
 | Alert-timing analysis (60 / 30 / 7 days before observed dormancy) | ✅ Done, offline (`alert_timing.py`). Summary and chart on Model Analysis; exact results and full report on Info → Methods & Results. Retrospective, exploratory |
 | Model sensitivity | ✅ On the website for hypothetical inputs (Model Analysis, `model_page.py`), plus an offline report. Model not validated |
@@ -823,6 +868,7 @@ no predicted risk for any customer and no outreach-effect values.
 ├── fixed_window.py         # Offline: fixed-window features, pre-specified model comparison, confirmation plan
 ├── cdnow_audit.py          # Offline: CDNOW data audit and external-evaluation feasibility (no model fitted)
 ├── cdnow_refit.py          # Offline: CDNOW refit of fw180-days; `freeze`, then `evaluate` once
+├── rhythm.py               # Offline: personal-rhythm feature and gradient-boosted trees (scikit-learn), pre-specified
 ├── segments.py             # RFM table, reference cutoffs, segment mapping, flag; run it for the offline summary
 ├── dashboard.py            # Status table and Ask the Dashboard handlers (intent ID -> answer), no Streamlit
 ├── gemini_router.py        # Typed question -> one intent via Gemini (enum reply, validated); question only
@@ -842,13 +888,15 @@ no predicted risk for any customer and no outreach-effect values.
 ├── test_dashboard.py       # Checks for the Ask the Dashboard answers, parity with the page, Gemini router
 │                           #   (mocked: labels, unsupported, timeouts, quota, bad replies), no-key and uploaded data
 ├── test_cdnow.py           # Checks for the CDNOW split boundaries, fit/test separation, frozen-file round trip
+├── test_rhythm.py          # Checks for gap and rhythm values, no future purchases, train-only fitting
 ├── test_upload.py          # Checks for aggregation, row rules, duplicates, blocking errors, own cutoffs,
 │                           #   the minimum template, pages
 ├── processed/              # invoices.csv.gz (used by the site), cancellations.csv.gz, data_quality.md,
 │                           #   snapshot_audit.md, baseline_results.md, model_evaluation.md,
 │                           #   reliability_eligible.png, segment_evaluation.md, alert_timing.md,
 │                           #   model_sensitivity.md, sensitivity_model.json (read by the site),
-│                           #   fixed_window_evaluation.md, cdnow_audit.md, cdnow_refit.md, cdnow_refit_frozen.json
+│                           #   fixed_window_evaluation.md, cdnow_audit.md, cdnow_refit.md, cdnow_refit_frozen.json,
+│                           #   rhythm_evaluation.md
 ├── requirements.txt        # streamlit, pandas, altair, numpy
 ├── .streamlit/config.toml  # Theme and upload size limit
 ├── artifacts/final/        # redesign/: final screenshots of the four destinations (1440 and 1920 px);

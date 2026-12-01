@@ -24,11 +24,12 @@ def show_chart(chart, target=st):
 def info_link(label, section=None, tab="methods"):
     """A link that opens an Info tab, with the Methods & Results `section` expanded. Outside st.navigation (a page run on
     its own, as the page tests do) Info is not registered, so the label is shown as plain text instead."""
-    try:
-        st.page_link("info_page.py", label=label, icon=":material/arrow_forward:",
-                     query_params={"tab": tab, **({"section": section} if section else {})})
-    except st.errors.StreamlitPageNotFoundError:
-        st.caption(f"{label}: Info, {INFO_TABS[tab]}")
+    with st.container(key=f"infolink-{section or tab}"):   # styled as a link by app.py (green, underlined)
+        try:
+            st.page_link("info_page.py", label=label, icon=":material/arrow_forward:",
+                         query_params={"tab": tab, **({"section": section} if section else {})})
+        except st.errors.StreamlitPageNotFoundError:
+            st.caption(f"{label}: Info, {INFO_TABS[tab]}")
 
 
 INFO_TABS = {"pages": "Pages", "data": "Data & Definitions", "methods": "Methods & Results"}

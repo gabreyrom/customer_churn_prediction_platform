@@ -46,6 +46,7 @@ CUR_LABEL = f", {CUR}" if CUR else ""
 DATA_START, DATA_END = all_tx["date"].min().date(), all_tx["date"].max().date()
 DATA_KEY = id(ss["uploaded"]["invoices"]) if ss.get("uploaded") else "bundled"   # changes when the dataset changes
 MONEY = f"{CUR}%,.2f" if CUR else "%,.2f"   # thousands separators; the currency symbol only when the dataset has one
+money_text = (lambda v: f"{CUR}{v:,.0f}") if CUR else (lambda v: f"{v:,.0f}")   # for sentences and static tables
 CUSTOMER_COLUMNS = {
     "customer": st.column_config.TextColumn("Customer ID"),
     "recency": st.column_config.NumberColumn("Days since last purchase", format="%,d"),
@@ -133,15 +134,19 @@ def status_section():
         col.metric(s, f"{int(counts.get(s, 0)):,}", border=True)
     near = rfm[rfm["status"] == "Approaching dormancy"]
     week = int((near["recency"] >= threshold - 7).sum())
+    stake = near["monetary"].sum()
     st.markdown(
-        f"**{len(near) / len(rfm):.1%} of customers are approaching dormancy:** unless they buy again, they reach the "
+        f"**{len(near) / len(rfm):.1%} of customers are approaching dormancy, with {money_text(stake)} in past gross "
+        f"spend ({stake / rfm['monetary'].sum():.1%} of all customers' spend).** Unless they buy again, they reach the "
         f"{threshold}-day threshold within {WARNING_WINDOW} days, {week:,} of them within the next 7 days. The watchlist "
-        "ranks them, closest to the threshold first." if len(near) else
+        "ranks them, closest to the threshold first. Past spend shows what these customers have bought, not revenue at "
+        "risk." if len(near) else
         f"**No customer is approaching dormancy on {as_of:%d %b %Y}:** nobody's last purchase was {threshold - WARNING_WINDOW}"
         f"–{threshold - 1} days ago, so the watchlist is empty.")
     st.caption(f"Status on {as_of:%d %b %Y} from recency (days since the last purchase), not a forecast: engaged under "
                f"{threshold - WARNING_WINDOW} days, approaching dormancy {threshold - WARNING_WINDOW}–{threshold - 1} days, "
                f"dormant from {threshold} days.")
+    info_link("View the status rules and definitions", tab="data")
 
     ask, watch = st.columns([5, 6], gap="large")
     with ask, st.container(border=True, key="ask"):
@@ -185,7 +190,6 @@ def status_section():
     st.caption("No customer here has a predicted risk. Dormancy-risk models for Online Retail II are evaluated offline "
                "and are not validated for use; **Model Analysis** shows what that analysis finds."
                + ("" if DATA["bundled"] else " Those models were built on Online Retail II and do not apply to uploaded data."))
-    info_link("View the status rules and definitions", tab="data")
 
 
 def history_section():
@@ -340,11 +344,14 @@ def cluster_view(act):
     pts, (ev1, ev2), prof, load = res["points"].reset_index(), res["explained"], res["profile"], res["loadings"]
     names = cluster_names(prof, act)
     pts["label"] = pts["cluster"].map(names)
-    st.markdown(f"**{int(prof['customers'].sum()):,} active customers in {len(prof)} clusters**, the same customers as RFM "
-                "Segments (its group filter does not apply here). Read each row of the profile table as a typical "
-                "customer of that cluster: lower recency means a more recent purchase, and invoices and spend are medians "
-                f"over the last {sg.WINDOW} days. Compare rows to see which cluster buys most recently, most often and "
-                "spends most.")
+    star = prof["monetary"].idxmax()
+    r = prof.loc[star]
+    st.markdown(f"**{names[star]}: {r['share']:.0%} of active customers and the highest-spending cluster** (median "
+                f"{money_text(r['monetary'])} and {r['frequency']:g} invoices over the last {sg.WINDOW} days, last "
+                f"purchase {r['recency']:.0f} days ago). The {int(prof['customers'].sum()):,} active customers in "
+                f"{len(prof)} clusters are the same as in RFM Segments (its group filter does not apply here). Read each "
+                "row of the profile table as a typical customer of that cluster; lower recency means a more recent purchase.")
+    info_link("View the clustering and PCA method", "clusters")
     labels = list(names.values())
     chart_col, table_col = st.columns([4, 3], gap="large")
     with chart_col:
@@ -368,11 +375,10 @@ def cluster_view(act):
                    "no units.")
     with table_col:
         st.markdown(f"**Cluster profiles:** size and median values (invoices and spend over the last {sg.WINDOW} days)")
-        money = (lambda v: f"{CUR}{v:,.0f}") if CUR else (lambda v: f"{v:,.0f}")
         st.table(prof.reset_index().assign(          # static, so every column fits beside the chart
             name=lambda d: d["cluster"].map(names).str.split(" · ").str[1], customers=prof["customers"].map("{:,}".format).values,
             share=(prof["share"] * 100).map("{:.1f}%".format).values, recency=prof["recency"].map("{:.0f}".format).values,
-            frequency=prof["frequency"].map("{:.1f}".format).values, monetary=prof["monetary"].map(money).values)
+            frequency=prof["frequency"].map("{:.1f}".format).values, monetary=prof["monetary"].map(money_text).values)
             [["cluster", "name", "customers", "share", "recency", "frequency", "monetary"]]
             .rename(columns={"cluster": "Cluster", "name": "Name", "customers": "Customers", "share": "Share",
                              "recency": "Recency (days)", "frequency": "Invoices", "monetary": "Spend"})
@@ -383,7 +389,6 @@ def cluster_view(act):
                    icon=":material/swap_vert:")
         st.caption("**Exploratory:** another seed or number of clusters can draw different boundaries. The eight RFM "
                    "groups remain the dashboard's segmentation, and cluster membership is not a dormancy risk.")
-    info_link("View the clustering and PCA method", "clusters")
 
 
 def segment_data():
@@ -424,10 +429,20 @@ def segments_section(cuts, reason, table, act):
         st.info(f"**No segments for {as_of:%d %b %Y}:** no customer is active (recency under {threshold} days).",
                 icon=":material/info:")
         return
+    spend = act.groupby("segment")["monetary"].sum().reindex(sg.ORDER, fill_value=0)
+    lead = spend.idxmax()
+    text = (f"**{lead}: {summ.loc[lead, 'share']:.0%} of active customers, {spend[lead] / spend.sum():.0%} of active "
+            f"customers' spend over the last {sg.WINDOW} days.**")
+    drift = sg.NAMES["LHH"]
+    if drift != lead and summ.loc[drift, "customers"] > 0:
+        text += (f" Another {int(summ.loc[drift, 'customers']):,} **{drift}** customers ({summ.loc[drift, 'share']:.0%}) "
+                 f"hold {spend[drift] / spend.sum():.0%}: {sg.DESCRIPTIONS['LHH'][0].lower()}{sg.DESCRIPTIONS['LHH'][1:-1]}, "
+                 "a group to consider first for re-engagement.")
     top = summ[summ["customers"] == summ["customers"].max()]
     each = f"{int(top['customers'].iloc[0]):,} of {len(act):,} active customers ({top['share'].iloc[0]:.1%})"
-    st.markdown(f"**Largest segment: {top.index[0]}**, {each}." if len(top) == 1 else
-                f"**{len(top)} segments tie for largest:** {', '.join(top.index)}, {each} each.")
+    text += (f" Largest segment by count: **{top.index[0]}**, {each}." if len(top) == 1 else
+             f" {len(top)} segments tie for largest by count: {', '.join(top.index)}, {each} each.")
+    st.markdown(text)
 
     m = st.columns(4)
     m[0].metric("Active (segmented)", f"{len(act):,}", border=True)
@@ -438,6 +453,7 @@ def segments_section(cuts, reason, table, act):
                f"date: high R is a last purchase ≤ {cuts['recency']:g} days ago; high F is ≥ {cuts['frequency']:g} invoices "
                f"and high M ≥ {CUR}{cuts['monetary']:,.2f} in the last {sg.WINDOW} days. Dormant customers keep their "
                "status and get no segment.")
+    info_link("View how segments and cutoffs are built", "segments")
 
     st.subheader("Customers by segment")
     codes = {v: k for k, v in sg.NAMES.items()}
@@ -450,12 +466,11 @@ def segments_section(cuts, reason, table, act):
                  + base.mark_text(align="left", dx=4, fontSize=13, color="#172A2F").encode(text=alt.Text("customers:Q", format=",")))
                 .properties(height=280))
     # A static table: eight rows whose descriptions wrap, so every column fits at desktop widths.
-    money = (lambda v: f"{CUR}{v:,.0f}") if CUR else (lambda v: f"{v:,.0f}")
     st.table(show.assign(
         customers=show["customers"].map("{:,}".format), pct=show["pct"].map("{:.1f}%".format),
         recency=show["recency"].map(lambda v: "–" if pd.isna(v) else f"{v:.0f}"),
         frequency=show["frequency"].map(lambda v: "–" if pd.isna(v) else f"{v:.1f}"),
-        monetary=show["monetary"].map(lambda v: "–" if pd.isna(v) else money(v)),
+        monetary=show["monetary"].map(lambda v: "–" if pd.isna(v) else money_text(v)),
         tenure=show["tenure"].map(lambda v: "–" if pd.isna(v) else f"{v:.0f}"))
         [["segment", "code", "description", "customers", "pct", "new", "recency", "frequency", "monetary", "tenure"]]
         .rename(columns={"segment": "Segment", "code": "RFM", "description": "Description", "customers": "Customers",
@@ -505,7 +520,6 @@ def segments_section(cuts, reason, table, act):
 - **Small segments** have unstable medians.
 """
     )
-    info_link("View how segments and cutoffs are built", "segments")
 
 
 cuts, reason, table, act = segment_data()
